@@ -291,3 +291,18 @@ Actualicé `02_BASE_DE_DATOS.md` con las restricciones comprobadas, las reglas a
 - **Documentación.** Actualizar el diagrama relacional con el esquema aplicado y reflejar en la documentación funcional el flujo de solicitud del huésped y confirmación por recepción.
 
 Commit de referencia: `5bbe558`.
+
+## 28 de noviembre de 2026 · Unicidad de habitaciones y tipos por establecimiento
+
+Tomé la habitación `201` de Las Vegas como ejemplo para definir la regla de numeración. Si otro hostal tiene una habitación `201`, ambas pueden coexistir porque pertenecen a establecimientos distintos. Dentro de Las Vegas, en cambio, registrar una segunda habitación con ese número supondría duplicarla. Apliqué el mismo criterio a los nombres de los tipos de habitación, como `Doble`.
+
+Creé la migración `2026_11_28_190152_enforce_room_integrity_constraints`. En el método `up()` añadí dos índices únicos compuestos:
+
+- En `rooms`, la combinación de `establishment_id` y `number` identifica cada número de habitación dentro de su establecimiento.
+- En `room_types`, la combinación de `establishment_id` y `name` impide registrar dos tipos con el mismo nombre dentro de un establecimiento.
+
+En `down()` utilicé `dropUnique()` con las columnas de cada índice para poder revertir el cambio.
+
+Antes de aplicar la migración, ejecuté `sail artisan migrate --pretend`. La primera simulación solo mostró el nombre de la migración. Al repetirla aparecieron las dos sentencias `ALTER TABLE` y comprobé que cada una incluía la pareja de columnas prevista. Después apliqué los cambios con `sail artisan migrate`.
+
+Hasta ahora, los seeders utilizaban esas parejas de valores para localizar registros con `updateOrInsert()`. Con los índices aplicados, MariaDB también impide los duplicados cuando se insertan o actualizan datos por otras vías.

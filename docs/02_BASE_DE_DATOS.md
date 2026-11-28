@@ -2,90 +2,98 @@
 
 ## 1. Alcance del modelo
 
-HostalManager utiliza MariaDB para gestionar las reservas de habitaciones. Las migraciones del módulo ya están aplicadas y se encuentran en `aplicacion/database/migrations/`. El modelo comprende siete tablas, incluida la tabla `users` de Laravel, ampliada para identificar al personal de cada establecimiento.
+HostalManager utiliza MariaDB para gestionar las reservas de habitaciones. Las migraciones se encuentran en `aplicacion/database/migrations/`.
 
-## 2. Establecimiento y habitaciones
+El modelo de alojamiento comprende siete tablas. `establishments`, `room_types` y `rooms` describen el alojamiento disponible. `guests` y `reservations` registran quién se aloja, en qué habitación y durante qué fechas. `room_rates` contiene las tarifas por noche. La tabla `users` de Laravel se ha ampliado para vincular cada cuenta del personal con su establecimiento.
+
+## 2. Establecimientos, tipos de habitación y habitaciones
 
 | Tabla | Qué representa | Reglas del esquema |
 |---|---|---|
-| `establishments` | El establecimiento que ofrece el alojamiento. | El `slug` identifica al establecimiento de forma única. El teléfono, la dirección, la ciudad y el código postal son obligatorios. El correo electrónico es opcional. |
-| `room_types` | Una categoría de alojamiento de un establecimiento, como una habitación doble. | `establishment_id` referencia a `establishments.id`. La capacidad se almacena como entero sin signo. La descripción es opcional y `active` vale verdadero por defecto. |
-| `rooms` | Una habitación física, identificable por su número, como la 201. | `establishment_id` referencia a `establishments.id` y `room_type_id` a `room_types.id`. El estado operativo admite `active` y `maintenance`, con `active` como valor inicial. |
+| `establishments` | Un establecimiento que ofrece alojamiento. | El `slug` es único. El teléfono, la dirección, la ciudad y el código postal son obligatorios. El correo electrónico es opcional. |
+| `room_types` | Una categoría de alojamiento de un establecimiento, como `Doble`. | `establishment_id` referencia a `establishments.id`. La capacidad se almacena como entero sin signo. La descripción es opcional y `active` vale verdadero por defecto. |
+| `rooms` | Una habitación física, como la `201` de Las Vegas. | `establishment_id` referencia a `establishments.id` y `room_type_id` a `room_types.id`. El número se almacena como texto, lo que permite conservar valores como `001` o `201A`. El estado operativo admite `active` y `maintenance`, con `active` como valor inicial. |
 
-Un tipo de habitación puede agrupar varias habitaciones físicas. La capacidad se define una vez en el tipo. El estado operativo se guarda en cada habitación, de modo que recepción puede distinguir qué unidad concreta está en mantenimiento.
+Un tipo puede agrupar varias habitaciones físicas. La capacidad se define en el tipo y se comparte entre sus habitaciones. El estado operativo se guarda en cada habitación, de modo que recepción puede marcar la `201` en mantenimiento y seguir ofreciendo otras habitaciones del mismo tipo.
 
 ### Unicidad por establecimiento
 
-El `slug` es único en toda la tabla `establishments`. En cambio, cada establecimiento tiene su propia numeración de habitaciones y su propio catálogo de tipos. Dos hoteles pueden tener una habitación `201` y un tipo `Doble`. Dentro de un mismo hotel, cada número de habitación y cada nombre de tipo deben ser únicos.
+La migración `2026_11_28_190152_enforce_room_integrity_constraints` aplica dos índices únicos compuestos. Cada índice exige que la combinación de sus dos columnas sea única.
 
-La inspección con `sail artisan db:table` muestra que ambas tablas solo tienen la clave primaria sobre `id` e índices individuales para las claves foráneas. MariaDB permite repetir `number` o `name` dentro del mismo establecimiento. Los seeders buscan cada pareja con `updateOrInsert()`, pero otras escrituras pueden crear duplicados.
+| Tabla | Columnas del índice único | Regla que aplica MariaDB |
+|---|---|---|
+| `rooms` | `establishment_id`, `number` | Cada número de habitación solo puede aparecer una vez dentro del mismo establecimiento. |
+| `room_types` | `establishment_id`, `name` | Cada nombre de tipo solo puede aparecer una vez dentro del mismo establecimiento. |
+
+Por ejemplo, Las Vegas y otro hostal pueden tener una habitación `201` y ofrecer un tipo `Doble`. Si se intenta registrar una segunda `201` en Las Vegas, MariaDB rechaza la operación porque se repetiría la pareja formada por el establecimiento y el número.
+
+Los seeders utilizan estas mismas parejas para localizar registros con `updateOrInsert()`. Los índices garantizan la unicidad también cuando los datos se insertan o actualizan desde el panel o directamente en MariaDB.
 
 ### Coherencia entre la habitación y su tipo
 
-Se conserva `rooms.establishment_id` para poder listar las habitaciones de un establecimiento sin consultar `room_types`. Las dos claves foráneas de `rooms` comprueban por separado que existen el establecimiento y el tipo. Si ambos existen, MariaDB admite que una habitación del hotel A apunte a un tipo del hotel B. En ese caso, la capacidad y las tarifas consultadas a través del tipo corresponderían al hotel B.
+Se conserva `rooms.establishment_id` para poder listar las habitaciones de un establecimiento sin consultar `room_types`. Las dos claves foráneas de `rooms` comprueban por separado que existen el establecimiento y el tipo. Por eso, el esquema actual permite asignar a una habitación del hotel A un tipo que pertenece al hotel B. En ese caso, la capacidad y las tarifas consultadas a través del tipo corresponderían al hotel B.
 
-La decisión es controlar esta regla en Laravel. Al crear una habitación o cambiar su tipo, la aplicación deberá buscar el tipo por su `id` y por el `establishment_id` de la habitación. Si la consulta no devuelve una fila, deberá rechazar la operación. Cambiar de establecimiento una habitación también exigirá repetir la comprobación. Además, se impedirá trasladar un tipo a otro establecimiento mientras tenga habitaciones asignadas.
+La decisión es controlar esta regla en Laravel. Al crear una habitación, cambiar su tipo o trasladarla de establecimiento, la aplicación deberá buscar el tipo por su `id` y por el `establishment_id` de la habitación. Si la consulta no devuelve una fila, deberá rechazar la operación. También deberá impedir el traslado de un tipo a otro establecimiento mientras tenga habitaciones asignadas.
 
-Esta validación queda pendiente de implementación. Las escrituras directas en MariaDB pueden saltársela. Para garantizar la misma regla en la base de datos se podría usar una clave foránea compuesta que vincule el par `(establishment_id, room_type_id)` de `rooms` con `(establishment_id, id)` de `room_types`.
+Esta validación está pendiente de implementación. Para extender la garantía a las escrituras directas en MariaDB, se podría utilizar una clave foránea compuesta que vincule `(establishment_id, room_type_id)` de `rooms` con `(establishment_id, id)` de `room_types`.
 
 ## 3. Huéspedes y reservas
 
-Cada fila de `guests` representa la ficha de un huésped. El nombre, los apellidos, el correo electrónico y el teléfono son obligatorios. El teléfono se almacena como texto de hasta 30 caracteres para conservar los prefijos y los ceros iniciales.
+Cada fila de `guests` representa la ficha de un huésped. El nombre, los apellidos, el correo electrónico y el teléfono son obligatorios. El teléfono se almacena como texto de hasta 30 caracteres para conservar prefijos y ceros iniciales.
 
-Cada fila de `reservations` vincula a un huésped con una habitación durante una estancia.
+Cada fila de `reservations` vincula a un huésped con una habitación durante una estancia. Ambas tablas incluyen un identificador y marcas de creación y actualización.
 
-| Dato | Definición |
+| Dato de la reserva | Definición |
 |---|---|
 | Huésped | `guest_id` referencia a `guests.id`. Si el huésped regresa, la nueva reserva puede utilizar la misma ficha. |
-| Habitación | `room_id` referencia a `rooms.id`. Una habitación puede figurar en distintas reservas a lo largo del tiempo. |
-| Fechas | `check_in` indica el día de llegada y `check_out` el de salida. La estancia comprende al menos una noche, por lo que `check_out` debe ser posterior a `check_in`. La noche del día de salida queda excluida. |
-| Importe total | `total_price` guarda el precio de la estancia como `DECIMAL(10, 2)`. |
-| Estado | Admite `pending` (pendiente), `confirmed` (confirmada) y `cancelled` (cancelada). El valor por defecto es `pending`. |
+| Habitación | `room_id` referencia a `rooms.id`. Una habitación puede aparecer en varias reservas a lo largo del tiempo. |
+| Fechas | `check_in` indica el día de llegada y `check_out` el de salida. La regla de negocio exige al menos una noche. La última noche ocupada es la anterior a `check_out`. Queda pendiente comprobar si MariaDB exige también que `check_out` sea posterior a `check_in`. |
+| Importe total | `total_price` guarda el precio acordado para la estancia como `DECIMAL(10, 2)`. |
+| Estado | `status` admite `pending` (pendiente), `confirmed` (confirmada) y `cancelled` (cancelada). Su valor por defecto es `pending`. |
 
-Por ejemplo, si un huésped se aloja en la habitación 201 en dos ocasiones, su historial consta de dos reservas con fechas distintas. Ambas apuntan a la misma ficha de huésped y a la misma habitación.
-
-Las tablas `guests` y `reservations` incluyen un identificador y marcas de creación y actualización.
+Si una huésped se aloja dos veces en la habitación `201`, se crean dos reservas con fechas distintas. Ambas conservan los mismos identificadores de huésped y habitación.
 
 ### Política de borrado
 
-HostalManager debe conservar el historial de reservas, incluidas las canceladas. Cancelar una reserva cambia su estado a `cancelled` y mantiene sus vínculos con el huésped y la habitación.
+Las claves foráneas del modelo aplican `ON DELETE RESTRICT`. MariaDB rechaza el borrado de una fila mientras otra la referencie. Cancelar una reserva cambia su estado a `cancelled` y conserva sus vínculos con el huésped y la habitación.
 
-La inspección con `sail artisan db:table` confirma que las claves foráneas de `rooms`, `room_types`, `users` y `reservations` aplican `ON DELETE RESTRICT`. MariaDB rechaza el borrado de una fila mientras otra la referencie.
-
-| Intento de borrado | Regla de MariaDB |
+| Registro que se intenta eliminar | Dependencias que impiden el borrado |
 |---|---|
-| Eliminar un establecimiento con registros vinculados | Basta con que una habitación (`rooms`), un tipo de habitación (`room_types`) o una cuenta de personal (`users`) lo referencie mediante `establishment_id` para que MariaDB rechace el borrado, incluso si el establecimiento nunca ha recibido reservas. |
-| Eliminar un huésped con reservas | `reservations.guest_id` impide borrar su ficha mientras exista una reserva vinculada, incluidas las canceladas. |
-| Eliminar una habitación con reservas | `reservations.room_id` impide borrar la habitación mientras alguna reserva la referencie, cualquiera que sea su estado. |
+| Establecimiento | Una habitación, un tipo de habitación o una cuenta del personal vinculados mediante `establishment_id`. El borrado puede quedar bloqueado aunque el establecimiento nunca haya recibido reservas. |
+| Tipo de habitación | Una habitación o una tarifa que lo referencie mediante `room_type_id`. |
+| Huésped | Una reserva que lo referencie mediante `guest_id`, incluidas las canceladas. |
+| Habitación | Una reserva que la referencie mediante `room_id`, cualquiera que sea su estado. |
 
 ## 4. Tarifas por tipo de habitación
 
-La tabla `room_rates` guarda el precio por noche como `DECIMAL(10, 2)`. Cada tarifa pertenece a un tipo de habitación mediante `room_type_id`, que referencia a `room_types.id`. Cada tarifa tiene también un identificador y marcas de creación y actualización. Los campos `valid_from` y `valid_until` delimitan su periodo de vigencia.
+Cada fila de `room_rates` define una tarifa para un tipo de habitación. `room_type_id` referencia a `room_types.id`, `price_per_night` almacena el precio por noche como `DECIMAL(10, 2)` y los campos `valid_from` y `valid_until` delimitan el periodo de vigencia. La tabla incluye un identificador y marcas de creación y actualización.
 
-`reservations.total_price` guarda el importe acordado para la estancia, de modo que un cambio posterior de tarifas no altere el precio de una reserva confirmada. El riesgo de guardar un valor calculado es que quede desactualizado si cambian las fechas o se asigna una habitación de otro tipo sin revisar el importe.
+`reservations.total_price` conserva el importe acordado con el huésped. Una actualización posterior de `room_rates` no modifica el importe guardado en una reserva existente.
 
-Para crear una reserva `pending`, cada noche debe tener un precio inequívoco. Si falta alguno o hay ambigüedad, se rechaza la creación. El importe mostrado al huésped se guarda en `total_price` y se mantiene al confirmar, aunque el hotel haya actualizado sus tarifas. Si se modifican las fechas o la habitación de una reserva pendiente, se comprueban la disponibilidad y las tarifas para la nueva estancia. Solo se guarda el cambio cuando hay un precio para cada noche y el huésped acepta el nuevo total.
+Para la lógica de reservas se han acordado las siguientes reglas, pendientes de implementación en Laravel:
+
+- **Creación de una reserva pendiente.** Cada noche de la estancia debe tener un precio inequívoco. Si falta una tarifa o hay varias aplicables sin un criterio de prioridad, se rechaza la creación. El total mostrado al huésped se guarda en `total_price`.
+- **Confirmación.** Se conserva el importe acordado al crear la reserva, aunque el establecimiento haya actualizado sus tarifas desde entonces.
+- **Cambio de fechas o habitación.** Al modificar una reserva pendiente, se vuelven a comprobar la disponibilidad y las tarifas de la nueva estancia. El cambio solo se guarda cuando todas las noches tienen precio y el huésped acepta el nuevo total.
 
 ## 5. Personal del establecimiento
 
-La tabla `users` contiene las cuentas del personal. Cada cuenta pertenece a un establecimiento mediante la clave foránea obligatoria `establishment_id`, que referencia a `establishments.id`. El rol admite dos valores, `admin` y `staff`. Las cuentas nuevas reciben `staff` por defecto.
+La tabla `users` contiene las cuentas del personal. Cada cuenta pertenece a un establecimiento mediante la clave foránea obligatoria `establishment_id`, que referencia a `establishments.id`. El campo `role` admite `admin` y `staff`. Las cuentas nuevas reciben `staff` por defecto.
 
 ## 6. Disponibilidad y confirmación
 
-Para ofrecer una habitación, debe estar `active` y disponible durante todas las noches solicitadas. Las reservas `pending` y `confirmed` bloquean la habitación desde `check_in` hasta la noche anterior a `check_out`. Una reserva `cancelled` libera esas noches.
+Para ofrecer una habitación, su estado operativo debe ser `active` y debe estar disponible durante todas las noches solicitadas. Según la regla acordada, las reservas `pending` y `confirmed` bloquean esas noches. Una reserva `cancelled` deja de bloquearlas y se conserva en el historial.
 
-Las migraciones ya permiten guardar el estado de una reserva. Queda por implementar la comprobación de disponibilidad antes de confirmarla.
+Por ejemplo, una estancia del 10 al 12 ocupa las noches del 10 y del 11. Otra reserva puede comenzar el día 12 en la misma habitación, siempre que esté operativa y disponible para las noches de la nueva estancia.
 
-## 7. Decisiones pendientes
+El esquema permite almacenar el estado operativo y las fechas y el estado de las reservas. Queda pendiente implementar en Laravel la comprobación de disponibilidad para evitar reservas incompatibles y aplicar la confirmación automática cuando se cumplan las condiciones.
 
-- **Solapamiento de tarifas.** Decidir si se rechazan dos periodos coincidentes para el mismo tipo y, si se admiten, qué tarifa tiene prioridad.
-- **Cambio de tarifa durante la estancia.** Definir cómo se incluyen los extremos de cada periodo y cómo se suman las noches. Para una entrada el 30 de junio y una salida el 3 de julio, el caso de prueba comprende las noches del 30, del 1 y del 2. Si la primera tarifa incluye el 30 y la segunda empieza el 1, el cálculo por noche sería una noche al primer precio y dos al segundo.
-- **Tarifa sin fecha de fin.** Decidir si `valid_until` puede ser `NULL` para indicar vigencia indefinida y cómo terminar ese periodo cuando entre una nueva tarifa.
-- **Mantenimiento con reservas futuras.** Si la habitación pasa a `maintenance` en noviembre y tiene reservas confirmadas para diciembre, decidir cuándo debe intervenir recepción y si debe reasignarlas antes de cambiar el estado.
+## 7. Decisiones y comprobaciones pendientes
 
-### Reglas acordadas pendientes de implementación o comprobación
-
-- Revisar si ya existen números o nombres duplicados en cada hotel y resolverlos antes de añadir `UNIQUE (establishment_id, number)` a `rooms` y `UNIQUE (establishment_id, name)` a `room_types`.
-- Implementar en Laravel la validación de pertenencia del tipo de habitación al establecimiento.
-- Validar las fechas en Laravel para informar al usuario y comprobar que MariaDB también exige `CHECK (check_out > check_in)`. Añadir la restricción si falta.
-- Implementar el recálculo de reservas pendientes y la comprobación de disponibilidad descritos en los apartados 4 y 6.
+| Cuestión | Qué queda por resolver |
+|---|---|
+| Solapamiento de tarifas | Decidir si se rechazan dos periodos coincidentes para el mismo tipo y, si se admiten, qué tarifa tiene prioridad. |
+| Cambio de tarifa durante la estancia | Definir cómo se interpretan los extremos de cada periodo y cómo se suman las noches. Una reserva del 30 de junio al 3 de julio incluye las noches del 30, del 1 y del 2. Si la tarifa cambia el 1 de julio, corresponde calcular una noche al primer precio y dos al segundo. |
+| Tarifa sin fecha de fin | Decidir si se permitirá `valid_until = NULL` para representar vigencia indefinida y cómo se cerrará ese periodo al entrar en vigor otra tarifa. |
+| Mantenimiento con reservas futuras | Definir cómo debe actuar recepción si una habitación que se quiere marcar en mantenimiento ya tiene reservas confirmadas y si es necesario reasignarlas antes del cambio. |
+| Fechas de la estancia | Validar las fechas en Laravel y comprobar si MariaDB dispone de `CHECK (check_out > check_in)`. Si falta, añadir la restricción mediante una migración. |
