@@ -21,6 +21,7 @@ class DatabaseSeeder extends Seeder
             EstablishmentSeeder::class,
             RoomTypeSeeder::class,
             RoomSeeder::class,
+            RoomRateSeeder::class,
         ]);
     }
 }
