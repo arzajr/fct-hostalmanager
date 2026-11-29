@@ -306,3 +306,18 @@ En `down()` utilicé `dropUnique()` con las columnas de cada índice para poder 
 Antes de aplicar la migración, ejecuté `sail artisan migrate --pretend`. La primera simulación solo mostró el nombre de la migración. Al repetirla aparecieron las dos sentencias `ALTER TABLE` y comprobé que cada una incluía la pareja de columnas prevista. Después apliqué los cambios con `sail artisan migrate`.
 
 Hasta ahora, los seeders utilizaban esas parejas de valores para localizar registros con `updateOrInsert()`. Con los índices aplicados, MariaDB también impide los duplicados cuando se insertan o actualizan datos por otras vías.
+
+## 29 de noviembre de 2026 · Pruebas de unicidad de habitaciones y tipos por establecimiento
+
+Desde Laravel Tinker comprobé las dos restricciones de la migración `2026_11_28_190152_enforce_room_integrity_constraints`. Utilicé la habitación `201` y el tipo `Doble` de Las Vegas como referencia. Ejecuté las inserciones dentro de transacciones para poder deshacer los datos de prueba con `DB::rollBack()`.
+
+| Prueba | Resultado observado |
+|---|---|
+| Registrar otra habitación `201` en Las Vegas (`id = 1`). | MariaDB rechazó la pareja `1-201` con el error `1062` e identificó el índice `rooms_establishment_id_number_unique`. |
+| Crear el tipo `Doble` en un segundo hostal (`id = 2`). | MariaDB aceptó la inserción y asignó al tipo el `id = 2`. |
+| Registrar la habitación `201` en el segundo hostal con su propio tipo `Doble`. | `insert()` devolvió `true`. La habitación `201` pudo coexistir en ambos establecimientos. |
+| Crear un segundo tipo `Doble` en el hostal de prueba, cambiando la capacidad de 2 a 3. | MariaDB rechazó la pareja `2-Doble` con el error `1062` e identificó el índice `room_types_establishment_id_name_unique`. Cambiar la capacidad no alteró el resultado porque el índice comprueba únicamente el establecimiento y el nombre. |
+
+Al terminar, ejecuté `DB::rollBack()` para deshacer la creación del hostal de prueba, su tipo `Doble` y su habitación `201`. Comprobé que la consulta `DB::table('establishments')->where('id', $hotelPruebaId)->exists()` devolvía `false`.
+
+Los cuatro casos confirmaron que cada establecimiento puede tener su propia numeración de habitaciones y su propio catálogo de tipos, y que MariaDB rechaza los duplicados dentro de cada uno.
