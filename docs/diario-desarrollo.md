@@ -307,6 +307,8 @@ Antes de aplicar la migración, ejecuté `sail artisan migrate --pretend`. La pr
 
 Hasta ahora, los seeders utilizaban esas parejas de valores para localizar registros con `updateOrInsert()`. Con los índices aplicados, MariaDB también impide los duplicados cuando se insertan o actualizan datos por otras vías.
 
+Commit de referencia: `5ab643f`.
+
 ## 29 de noviembre de 2026 · Pruebas de unicidad de habitaciones y tipos por establecimiento
 
 Desde Laravel Tinker comprobé las dos restricciones de la migración `2026_11_28_190152_enforce_room_integrity_constraints`. Utilicé la habitación `201` y el tipo `Doble` de Las Vegas como referencia. Ejecuté las inserciones dentro de transacciones para poder deshacer los datos de prueba con `DB::rollBack()`.
@@ -321,3 +323,32 @@ Desde Laravel Tinker comprobé las dos restricciones de la migración `2026_11_2
 Al terminar, ejecuté `DB::rollBack()` para deshacer la creación del hostal de prueba, su tipo `Doble` y su habitación `201`. Comprobé que la consulta `DB::table('establishments')->where('id', $hotelPruebaId)->exists()` devolvía `false`.
 
 Los cuatro casos confirmaron que cada establecimiento puede tener su propia numeración de habitaciones y su propio catálogo de tipos, y que MariaDB rechaza los duplicados dentro de cada uno.
+
+### Tarifa de prueba de 2026 para el tipo Doble
+
+Creé `RoomRateSeeder` para cargar en `room_rates` una tarifa de 60 € por noche para el tipo `Doble` de Las Vegas, con vigencia del 1 de enero al 31 de diciembre de 2026. Primero localicé el establecimiento por su `slug` y después busqué el tipo por `establishment_id` y `name`. Así, la tarifa queda vinculada al tipo `Doble` del hostal correcto aunque otro establecimiento utilice el mismo nombre.
+
+Utilicé `updateOrInsert()` con `room_type_id`, `valid_from` y `valid_until` como criterio de búsqueda. Dejé `price_per_night` como valor actualizable. De este modo, al repetir el seeder con otro precio para el mismo tipo y periodo, se actualiza la tarifa existente.
+
+Ejecuté `sail artisan db:seed --class=RoomRateSeeder` y comprobé en Tinker que la tarifa tenía un precio de `60.00`. Para probar una modificación sin alterar el dato de prueba, abrí una transacción con `DB::beginTransaction()`, cambié el precio a `65.00` y volví a consultarlo en MariaDB. Después ejecuté `DB::rollBack()` y repetí la consulta sobre la misma fila. El precio volvió a `60.00`.
+
+### Cálculo del precio de una estancia con `ReservationPriceCalculator`
+
+Partí de una estancia en la habitación `201` con entrada el 10 de diciembre y salida el 12. Antes de escribir el código, calculé el resultado esperado: se cobran las noches del 10 y del 11, a 60 € cada una, por lo que el total debe ser de 120 €.
+
+Primero probé el cálculo en Tinker. Buscar una tarifa que cubriera toda la estancia funcionaba para el ejemplo de diciembre, pero dejaba fuera un caso importante: el precio puede cambiar entre una noche y la siguiente. Para resolverlo, recorrí las fechas con un `for`, desde la entrada hasta la noche anterior a la salida. En cada vuelta consulté `room_rates` por tipo de habitación y por fecha, incluyendo tanto `valid_from` como `valid_until` en el periodo de vigencia.
+
+Tras comprobar el recorrido, creé `aplicacion/app/Services/ReservationPriceCalculator.php` y trasladé la lógica al método `calculate()`. El método recibe el identificador del tipo de habitación y las fechas de entrada y salida como objetos `DateTimeImmutable`. Inicialicé el total antes del bucle, sumé el precio de cada noche dentro de él y coloqué el `return` después de la última vuelta. Así, el método solo devuelve un importe cuando ha podido calcular la estancia completa.
+
+Para cada noche exigí exactamente una tarifa. Si la consulta devuelve cero filas o más de una, el método lanza una `RuntimeException` que identifica la fecha y el motivo. También añadí una validación al inicio: si la salida es igual o anterior a la entrada, lanza una `InvalidArgumentException`. Sin esa comprobación, el bucle daría cero vueltas y devolvería un precio de 0 €.
+
+| Caso probado en Tinker | Resultado observado |
+|---|---|
+| Entrada el 10/12/2026 y salida el 12/12/2026. | `calculate()` devolvió 120 € por dos noches a 60 €. |
+| Entrada el 31/12/2026 y salida el 01/01/2027. | El cálculo dio 60 €. La noche del 31 estaba cubierta y el día de salida quedó fuera del cálculo. |
+| Entrada el 31/12/2026 y salida el 02/01/2027, sin tarifa para enero. | El método indicó que faltaba la tarifa del `2027-01-01` y descartó el cálculo parcial. |
+| Dos tarifas vigentes para el tipo `Doble` la noche del 31/12/2026. | El método detectó el solapamiento y se detuvo en la primera noche. |
+| Entrada y salida el 10/12/2026. | El método indicó que la salida debe ser posterior a la entrada. |
+| Entrada el 31/12/2026 y salida el 02/01/2027, con una tarifa temporal de 80 € para el 1 de enero. | `calculate()` devolvió 140 €: 60 € por la noche del 31 y 80 € por la del 1. |
+
+Utilicé transacciones para introducir las tarifas temporales y las deshice con `DB::rollBack()`. El cálculo quedó probado como servicio independiente. Su integración con la creación de reservas y el guardado del importe en `reservations.total_price` queda para la siguiente fase.
