@@ -352,3 +352,17 @@ Para cada noche exigí exactamente una tarifa. Si la consulta devuelve cero fila
 | Entrada el 31/12/2026 y salida el 02/01/2027, con una tarifa temporal de 80 € para el 1 de enero. | `calculate()` devolvió 140 €: 60 € por la noche del 31 y 80 € por la del 1. |
 
 Utilicé transacciones para introducir las tarifas temporales y las deshice con `DB::rollBack()`. El cálculo quedó probado como servicio independiente. Su integración con la creación de reservas y el guardado del importe en `reservations.total_price` queda para la siguiente fase.
+
+## 30 de noviembre de 2026 · Detección de solapamientos entre reservas
+
+Creé el servicio `RoomAvailabilityService` en `aplicacion/app/Services/`. Su método `haySolapamiento()` recibe el identificador de una habitación y las fechas de entrada y salida. Lo probé desde Laravel Tinker con la habitación `201` del Hotel Restaurante Las Vegas.
+
+Primero consulté una estancia del 10 al 12 de diciembre con la habitación sin reservas y obtuve `false`. Después abrí una transacción y creé un huésped y una reserva confirmada para esas fechas. Al consultar una segunda estancia del 11 al 13, obtuve `true` porque ambas ocupaban la noche del 11.
+
+Comprobé los dos límites de la reserva. Una estancia del 8 al 10 y otra del 12 al 14 devolvieron `false` en ambos casos. El día de salida de un huésped puede coincidir con el día de entrada del siguiente porque cada uno ocupa noches distintas.
+
+Para comprobar el efecto del estado, mantuve las fechas de la consulta del 11 al 13 y cambié únicamente el estado de la reserva existente. Con `pending` seguí obteniendo `true`. Al pasarla a `cancelled`, obtuve `false`.
+
+Por último, probé una estancia con entrada y salida el mismo día y otra con la salida anterior a la entrada. En ambos casos, el servicio lanzó `InvalidArgumentException` con el mensaje «La salida debe ser posterior a la entrada».
+
+Los ocho casos dieron el resultado esperado. Cerré la prueba con `DB::rollBack()` y consulté por separado los identificadores de la reserva y del huésped. Ambas llamadas a `exists()` devolvieron `false`, lo que confirmó que la transacción había deshecho las dos inserciones.

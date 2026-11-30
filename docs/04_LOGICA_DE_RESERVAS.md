@@ -23,3 +23,39 @@ El servicio `App\Services\ReservationPriceCalculator`, en `aplicacion/app/Servic
 | 10/12/2026 | 10/12/2026 | Tarifa anual de 60 € | Error de fechas |
 
 La tarifa anual de 60 € procede de `RoomRateSeeder`. La tarifa de 80 € y la tarifa solapada se introdujeron temporalmente en Tinker para comprobar esos casos.
+
+## 2. Detección de solapamientos entre reservas
+
+El servicio `App\Services\RoomAvailabilityService`, en `aplicacion/app/Services/RoomAvailabilityService.php`, comprueba si una estancia propuesta comparte alguna noche con una reserva pendiente o confirmada de la misma habitación física.
+
+El método `haySolapamiento()` recibe el identificador de la habitación y las fechas de entrada y salida, que deben llegar validadas en formato `Y-m-d`. Si la salida es igual o anterior a la entrada, lanza una `InvalidArgumentException` con el mensaje «La salida debe ser posterior a la entrada».
+
+### Qué reservas bloquean una habitación
+
+Para un intervalo válido, el método consulta `reservations` por `room_id` y considera los estados `pending` y `confirmed`. Las reservas `cancelled` quedan fuera de la consulta.
+
+Hay solapamiento cuando se cumplen **las dos condiciones**:
+
+- `check_out > entradaNueva`: la reserva existente termina después de la nueva entrada.
+- `check_in < salidaNueva`: la reserva existente empieza antes de la nueva salida.
+
+Las comparaciones son estrictas porque la noche de salida queda fuera de la estancia. Por ejemplo, una reserva del 10 al 12 de diciembre ocupa las noches del 10 y del 11. Otro huésped puede salir el día 10 o entrar el día 12 sin compartir ninguna de esas noches.
+
+### Interpretación del resultado
+
+`true` indica que existe al menos una reserva que bloquea alguna de las noches solicitadas. `false` indica que ninguna reserva de esa habitación bloquea esas noches. El estado operativo de la habitación y la cobertura de tarifas son comprobaciones independientes.
+
+### Casos de referencia
+
+Las fechas de la tabla corresponden a diciembre de 2026. Las pruebas se realizaron con la habitación `201` del Hotel Restaurante Las Vegas.
+
+| Reserva existente | Entrada solicitada | Salida solicitada | Resultado |
+|---|---|---|---|
+| Sin reservas | 10 dic. | 12 dic. | `false` |
+| Del 10 al 12, `confirmed` | 11 dic. | 13 dic. | `true` · Comparten la noche del 11 |
+| Del 10 al 12, `confirmed` | 12 dic. | 14 dic. | `false` · La nueva entrada coincide con la salida existente |
+| Del 10 al 12, `confirmed` | 8 dic. | 10 dic. | `false` · La nueva salida coincide con la entrada existente |
+| Del 10 al 12, `pending` | 11 dic. | 13 dic. | `true` · La reserva pendiente bloquea la noche del 11 |
+| Del 10 al 12, `cancelled` | 11 dic. | 13 dic. | `false` · La reserva cancelada deja libre la noche del 11 |
+| Cualquier estado | 10 dic. | 10 dic. | `InvalidArgumentException` · Estancia de cero noches |
+| Cualquier estado | 12 dic. | 10 dic. | `InvalidArgumentException` · Salida anterior a la entrada |
