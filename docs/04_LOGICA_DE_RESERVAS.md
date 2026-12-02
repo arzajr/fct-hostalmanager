@@ -24,6 +24,7 @@ El servicio `App\Services\ReservationPriceCalculator`, en `aplicacion/app/Servic
 
 La tarifa anual de 60 € procede de `RoomRateSeeder`. La tarifa de 80 € y la tarifa solapada se introdujeron temporalmente en Tinker para comprobar esos casos.
 
+
 ## 2. Detección de solapamientos entre reservas
 
 El servicio `App\Services\RoomAvailabilityService`, en `aplicacion/app/Services/RoomAvailabilityService.php`, comprueba si una estancia propuesta comparte alguna noche con una reserva pendiente o confirmada de la misma habitación física.
@@ -59,3 +60,19 @@ Las fechas de la tabla corresponden a diciembre de 2026. Las pruebas se realizar
 | Del 10 al 12, `cancelled` | 11 dic. | 13 dic. | `false` · La reserva cancelada deja libre la noche del 11 |
 | Cualquier estado | 10 dic. | 10 dic. | `InvalidArgumentException` · Estancia de cero noches |
 | Cualquier estado | 12 dic. | 10 dic. | `InvalidArgumentException` · Salida anterior a la entrada |
+
+
+## 3. Disponibilidad de una habitación
+El método `RoomAvailabilityService::estaDisponible()` recibe el ID interno de la habitación y las fechas de entrada y salida en formato `Y-m-d`. La salida debe ser posterior a la entrada. El día de salida queda libre para otra estancia.
+
+El método llama a `haySolapamiento()`. Si una reserva `pending` o `confirmed` de esa habitación comparte al menos una noche con la estancia solicitada, devuelve `false`. Si las fechas están libres, comprueba en `rooms` que existe una habitación con ese ID y con `operational_status` igual a `active`. Una habitación en `maintenance` queda fuera de la disponibilidad aunque todas las noches estén libres.
+
+### Casos de referencia
+
+Prueba en Tinker con la habitación `201` del Hotel Restaurante Las Vegas,
+con entrada el 15/12/2026 y salida el 17/12/2026.
+
+| Estado de la habitación | `haySolapamiento()` | `estaDisponible()` |
+|---|---|---|
+| `active` | `false` | `true` |
+| `maintenance` | `false` | `false` |

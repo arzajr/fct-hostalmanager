@@ -23,4 +23,16 @@ class RoomAvailabilityService
             ->where('check_in', '<', $salidaNueva)
             ->exists();
     }
+
+    public function estaDisponible(int $habitacionId, string $entradaNueva, string $salidaNueva): bool
+    {
+        if ($this->haySolapamiento($habitacionId, $entradaNueva, $salidaNueva)) {
+            return false;
+        }
+
+        return DB::table('rooms')
+            ->where('id', $habitacionId)
+            ->where('operational_status', 'active')
+            ->exists();
+    }
 }

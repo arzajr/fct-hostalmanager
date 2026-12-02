@@ -366,3 +366,9 @@ Para comprobar el efecto del estado, mantuve las fechas de la consulta del 11 al
 Por último, probé una estancia con entrada y salida el mismo día y otra con la salida anterior a la entrada. En ambos casos, el servicio lanzó `InvalidArgumentException` con el mensaje «La salida debe ser posterior a la entrada».
 
 Los ocho casos dieron el resultado esperado. Cerré la prueba con `DB::rollBack()` y consulté por separado los identificadores de la reserva y del huésped. Ambas llamadas a `exists()` devolvieron `false`, lo que confirmó que la transacción había deshecho las dos inserciones.
+
+## 2 de diciembre de 2026 · Disponibilidad de una habitación
+
+Añadí `estaDisponible()` a `RoomAvailabilityService` y reutilicé `haySolapamiento()` para comprobar las reservas que bloquean la estancia. En Tinker localicé la habitación `201` del Hotel Restaurante Las Vegas por establecimiento y número. Su ID era `1` y estaba en estado `active`.
+
+Probé una estancia con entrada el 15 y salida el 17 de diciembre de 2026. Para esas dos noches, `haySolapamiento()` devolvió `false` y `estaDisponible()` devolvió `true`. Abrí una transacción, cambié la habitación a `maintenance` y repetí ambas consultas con las mismas fechas. El solapamiento siguió dando `false`, pero la disponibilidad pasó a `false`. Deshice el cambio con `DB::rollBack()` y comprobé que la habitación había vuelto a `active`.

@@ -25,6 +25,10 @@ El sistema consta de:
 ## 📁 Documentación del Proyecto
 Toda la documentación técnica se encuentra organizada en el directorio [`/docs`](./docs):
 * [`01_INSTALACION_Y_ENTORNO.md`](./docs/01_INSTALACION_Y_ENTORNO.md): Guía de instalación rápida y despliegue del entorno con Docker Sail.
+* [`02_BASE_DE_DATOS.md`](./docs/02_BASE_DE_DATOS.md): Estructura de las tablas, relaciones y restricciones de integridad de HostalManager.
+* [`03_SEEDERS.md`](./docs/03_SEEDERS.md): Datos de prueba del establecimiento, tipos de habitación, habitaciones y tarifas, con el orden de ejecución de los seeders.
+* [`04_LOGICA_DE_RESERVAS.md`](./docs/04_LOGICA_DE_RESERVAS.md): Cálculo del precio de una estancia, detección de solapamientos y comprobación de la disponibilidad de una habitación.
+* [`diario-desarrollo.md`](./docs/diario-desarrollo.md): Registro cronológico del desarrollo, las decisiones tomadas y las pruebas realizadas.
 
 ---
 
