@@ -9,7 +9,7 @@ Proyecto de FCT (Formación en Centros de Trabajo) — *Ciclo Formativo de Grado
 
 El sistema consta de:
 1. **Público (Huéspedes):** Motor de búsqueda de disponibilidad por fechas y solicitud de reserva directa sin registro obligatorio.
-2. **Privado (Administración):** Panel protegido para el personal con control de estados (`confirmed`, `cancelled`, `completed`) y mantenimiento de habitaciones.
+2. **Privado (Administración):** Panel protegido para el personal con control de estados (`pending`, `confirmed`, `cancelled`) y mantenimiento de habitaciones.
 
 ---
 

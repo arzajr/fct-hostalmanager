@@ -372,3 +372,46 @@ Los ocho casos dieron el resultado esperado. Cerré la prueba con `DB::rollBack(
 Añadí `estaDisponible()` a `RoomAvailabilityService` y reutilicé `haySolapamiento()` para comprobar las reservas que bloquean la estancia. En Tinker localicé la habitación `201` del Hotel Restaurante Las Vegas por establecimiento y número. Su ID era `1` y estaba en estado `active`.
 
 Probé una estancia con entrada el 15 y salida el 17 de diciembre de 2026. Para esas dos noches, `haySolapamiento()` devolvió `false` y `estaDisponible()` devolvió `true`. Abrí una transacción, cambié la habitación a `maintenance` y repetí ambas consultas con las mismas fechas. El solapamiento siguió dando `false`, pero la disponibilidad pasó a `false`. Deshice el cambio con `DB::rollBack()` y comprobé que la habitación había vuelto a `active`.
+
+### Primera creación de una reserva desde Tinker
+
+Con la habitación `201` de nuevo en estado `active`, probé a crear una reserva para Ana Prueba del 15 al 17 de diciembre de 2026. Reutilicé `ReservationPriceCalculator::calculate()` con el tipo de la habitación y obtuve `120.0`, el importe esperado por dos noches a 60 €.
+
+Dentro de una transacción, bloqueé la fila de la habitación con `lockForUpdate()`, comprobé su disponibilidad y calculé el precio antes de guardar la reserva. En esa sesión de Tinker, la inserción devolvió el ID `2`. Consulté la fila y comprobé que tenía el estado `confirmed` y el importe `120.00` en `total_price`. Al volver a ejecutar `estaDisponible()` para las mismas fechas, el resultado pasó de `true` a `false`.
+
+### Incorporación del flujo a ReservationService
+
+Trasladé el código probado en Tinker a `aplicacion/app/Services/ReservationService.php`. Añadí `RoomAvailabilityService` y `ReservationPriceCalculator` al constructor para reutilizar las reglas de disponibilidad y precio. Comprobé con `app(\App\Services\ReservationService::class)` que Laravel podía crear el servicio con ambas dependencias.
+
+Implementé el método `crear()`, que recibe el ID del huésped, el ID de la habitación y las fechas de entrada y salida. Agrupé las operaciones dentro de `DB::transaction()` en este orden:
+
+1. Busco la habitación por su ID y bloqueo su fila con `lockForUpdate()`. Si la habitación no existe, lanzo una excepción.
+2. Compruebo las fechas con `estaDisponible()`. Si la habitación está ocupada o en mantenimiento, interrumpo la operación.
+3. Calculo el importe de la estancia a partir del `room_type_id`. Si el cálculo falla, la operación se detiene antes de insertar la reserva.
+4. Guardo la reserva como `confirmed`, con el importe calculado en `total_price`, y devuelvo el ID generado mediante `insertGetId()`.
+
+Coloqué el bloqueo antes de la consulta de disponibilidad para que dos solicitudes que utilicen `crear()` sobre la misma habitación comprueben las fechas por turnos. El bloqueo se libera al terminar la transacción.
+
+### Incidencia al reutilizar los datos de prueba
+
+Al abrir una nueva sesión de Tinker, intenté repetir la reserva con el huésped `2`. Esperaba que el servicio rechazara las fechas por estar ocupadas, pero la ejecución llegó a la inserción y MariaDB devolvió el error `1452` de la clave foránea `reservations_guest_id_foreign`.
+
+Revisé los datos de la prueba. La consulta del huésped `2` devolvió `null` y la búsqueda de reservas solapadas para la habitación `201` devolvió una colección vacía. Esto explicaba ambos resultados: las fechas estaban libres y la inserción fallaba porque el huésped indicado no existía. Volví a crear a Ana Prueba y guardé en `$huespedId` el nuevo ID devuelto por `insertGetId()`, que fue `3`.
+
+### Verificación de la reserva y rechazo del segundo intento
+
+Con el huésped creado, ejecuté el método del servicio:
+
+```php
+$reservaId = app(\App\Services\ReservationService::class)->crear($huespedId, 1, '2026-12-15', '2026-12-17');
+```
+
+El método devolvió `4`. Consulté la reserva por ese ID y comprobé los valores guardados:
+
+| ID de reserva | ID de huésped | ID de habitación | Entrada | Salida | Estado | Precio total |
+|---|---|---|---|---|---|---|
+| `4` | `3` | `1` | `2026-12-15` | `2026-12-17` | `confirmed` | `120.00 €` |
+
+Repetí la llamada a `crear()` con el mismo huésped, la misma habitación y las mismas fechas. El servicio lanzó la excepción prevista: `La habitación no está disponible para esas fechas.`
+
+Por último, conté las reservas confirmadas de la habitación `201` con entrada el 15 y salida el 17 de diciembre. El resultado fue `1`. Así comprobé que el primer intento había guardado la reserva con su precio y que el segundo se había rechazado antes de insertar otra fila.

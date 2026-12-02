@@ -2,7 +2,7 @@
 
 ## 1. Cálculo del precio de una estancia
 
-El servicio `App\Services\ReservationPriceCalculator`, en `aplicacion/app/Services/ReservationPriceCalculator.php`, calcula el importe de una estancia a partir del tipo de habitación y las fechas solicitadas. El método `calculate()` devuelve el total cuando todas las noches tienen un precio inequívoco. Su integración con el guardado de `reservations.total_price` está pendiente.
+El servicio `App\Services\ReservationPriceCalculator`, en `aplicacion/app/Services/ReservationPriceCalculator.php`, calcula el importe de una estancia a partir del tipo de habitación y las fechas solicitadas. El método `calculate()` devuelve el total cuando todas las noches tienen un precio inequívoco. Al crear una reserva, `ReservationService::crear()` guarda el importe devuelto por `calculate()` en `reservations.total_price`. Así se conserva el precio confirmado para esa estancia aunque las tarifas cambien después.
 
 ### Fechas y tarifas
 
@@ -76,3 +76,34 @@ con entrada el 15/12/2026 y salida el 17/12/2026.
 |---|---|---|
 | `active` | `false` | `true` |
 | `maintenance` | `false` | `false` |
+
+## 4. Creación y confirmación de una reserva
+
+El servicio `App\Services\ReservationService`, en `aplicacion/app/Services/ReservationService.php`, crea una reserva confirmada cuando la habitación está disponible y existe una tarifa inequívoca para cada noche de la estancia.
+
+El método `crear()` recibe, en este orden, el ID de un huésped existente, el ID interno de la habitación y las fechas de entrada y salida. Las fechas deben llegar validadas en formato `Y-m-d` y la salida debe ser posterior a la entrada. Si la operación se completa, el método devuelve el ID de la reserva creada.
+
+### Comprobaciones y guardado
+
+La operación se ejecuta dentro de `DB::transaction()` y sigue este orden:
+
+1. Busca la habitación en `rooms` por su ID y bloquea esa fila con `lockForUpdate()`. Si la habitación no existe, lanza una `RuntimeException`.
+2. Llama a `RoomAvailabilityService::estaDisponible()` con el ID de la habitación y las fechas solicitadas. Si la habitación está en mantenimiento o tiene una reserva que bloquea alguna de las noches, lanza una `RuntimeException` con el mensaje «La habitación no está disponible para esas fechas.».
+3. Llama a `ReservationPriceCalculator::calculate()` con el `room_type_id` de la habitación y las fechas de la estancia. Si falta una tarifa o coinciden varias para una misma noche, el cálculo lanza una excepción y la operación se detiene.
+4. Inserta la reserva en `reservations` con el huésped, la habitación, las fechas, el estado `confirmed` y el importe calculado en `total_price`. Obtiene el ID de la nueva fila mediante `insertGetId()`.
+
+### Transacción y bloqueo de la habitación
+
+El bloqueo se adquiere antes de consultar la disponibilidad. Si dos solicitudes usan `crear()` para reservar la misma habitación, la segunda espera a que termine la transacción de la primera. Si la primera confirma una estancia que coincide con las fechas de la segunda, la segunda detecta el solapamiento al comprobar la disponibilidad.
+
+La base de datos también exige que `guest_id` corresponda a un huésped existente. Si el ID no existe, la clave foránea `reservations_guest_id_foreign` impide la inserción. Si se produce una excepción durante la operación, la transacción se revierte.
+
+### Casos de referencia
+
+Las siguientes pruebas se realizaron en Tinker con la habitación `201` del Hotel Restaurante Las Vegas (`room_id = 1`), con entrada el 15/12/2026 y salida el 17/12/2026. La estancia comprende las noches del 15 y del 16, ambas con una tarifa de 60 €.
+
+| Condiciones de la prueba | Resultado observado |
+|---|---|
+| Habitación disponible y `guest_id = 2` inexistente | MariaDB rechazó la inserción por la clave foránea del huésped (error `1452`). |
+| Habitación disponible y Ana Prueba como huésped (`guest_id = 3`) | `crear()` devolvió `4`. La reserva se guardó con `status = confirmed` y `total_price = 120.00`. |
+| Segunda solicitud para la misma habitación y fechas, después de confirmar la reserva `4` | `crear()` lanzó la excepción de habitación no disponible. El recuento final fue de una reserva confirmada para esa habitación y esa estancia. |
