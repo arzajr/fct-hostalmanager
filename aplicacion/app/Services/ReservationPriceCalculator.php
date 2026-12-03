@@ -3,8 +3,8 @@
 namespace App\Services;
 
 use DateTimeImmutable;
+use DomainException;
 use Illuminate\Support\Facades\DB;
-use RuntimeException;
 
 class ReservationPriceCalculator
 {
@@ -31,11 +31,11 @@ class ReservationPriceCalculator
                 ->all();
 
             if (count($precios) === 0) {
-                throw new RuntimeException("Falta la tarifa para la noche del {$fecha}.");
+                throw new DomainException("Falta la tarifa para la noche del {$fecha}.");
             }
 
             if (count($precios) > 1) {
-                throw new RuntimeException("Hay varias tarifas para la noche del {$fecha}.");
+                throw new DomainException("Hay varias tarifas para la noche del {$fecha}.");
             }
 
             $total += $precios[0];

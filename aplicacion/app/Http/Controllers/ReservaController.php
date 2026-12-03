@@ -24,11 +24,17 @@ class ReservaController extends Controller
             ->select('rooms.id', 'rooms.number', 'rooms.room_type_id')
             ->firstOrFail();
 
-        $total = $calculador->calculate(
-            $habitacion->room_type_id,
-            new DateTimeImmutable($fechas['entrada']),
-            new DateTimeImmutable($fechas['salida'])
-        );
+        try {
+            $total = $calculador->calculate(
+                $habitacion->room_type_id,
+                new DateTimeImmutable($fechas['entrada']),
+                new DateTimeImmutable($fechas['salida'])
+            );
+        } catch (\DomainException $error) {
+            return redirect()
+                ->route('disponibilidad', $fechas)
+                ->with('aviso', 'No se puede calcular el precio de esta habitación para las fechas seleccionadas.');
+        }
 
         return view('reservas.create', [
             'habitacion' => $habitacion,
@@ -75,6 +81,13 @@ class ReservaController extends Controller
                     $datos['salida']
                 );
             });
+        } catch (\DomainException $error) {
+            return redirect()
+                ->route('disponibilidad', [
+                    'entrada' => $datos['entrada'],
+                    'salida' => $datos['salida'],
+                ])
+                ->with('aviso', 'No se puede calcular el precio de esta habitación para las fechas seleccionadas.');
         } catch (\RuntimeException $error) {
             if ($error->getMessage() !== 'La habitación no está disponible para esas fechas.') {
                 throw $error;

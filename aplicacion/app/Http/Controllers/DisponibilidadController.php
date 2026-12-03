@@ -2,13 +2,16 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\ReservationPriceCalculator;
 use App\Services\RoomAvailabilityService;
+use DateTimeImmutable;
+use DomainException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
 class DisponibilidadController extends Controller
 {
-    public function index(Request $request, RoomAvailabilityService $disponibilidad)
+    public function index(Request $request, RoomAvailabilityService $disponibilidad, ReservationPriceCalculator $calculador)
     {
         if ($request->hasAny(['entrada', 'salida'])) {
             $fechas = $request->validate([
@@ -29,14 +32,24 @@ class DisponibilidadController extends Controller
                 ->join('establishments', 'rooms.establishment_id', '=', 'establishments.id')
                 ->where('establishments.slug', 'hotel-restaurante-las-vegas')
                 ->orderBy('rooms.number')
-                ->get(['rooms.id', 'rooms.number']);
+                ->get(['rooms.id', 'rooms.number', 'rooms.room_type_id']);
 
             $disponibles = [];
+            $primeraNoche = new DateTimeImmutable($entrada);
+            $fechaSalida = new DateTimeImmutable($salida);
 
             foreach ($habitaciones as $habitacion) {
-                if ($disponibilidad->estaDisponible($habitacion->id, $entrada, $salida)) {
-                    $disponibles[] = $habitacion;
+                if (! $disponibilidad->estaDisponible($habitacion->id, $entrada, $salida)) {
+                    continue;
                 }
+
+                try {
+                    $calculador->calculate($habitacion->room_type_id, $primeraNoche, $fechaSalida);
+                } catch (DomainException $error) {
+                    continue;
+                }
+
+                $disponibles[] = $habitacion;
             }
 
             return view('disponibilidad', ['disponibles' => $disponibles]);
