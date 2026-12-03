@@ -620,3 +620,16 @@ Los errores de entrada y salida se muestran bajo el precio, con un enlace para c
 |---|---|
 | Añadí temporalmente `novalidate` al formulario desde el inspector y envié `correo-sin-arroba` como correo. | Apareció «Introduce un correo electrónico válido.» junto al campo. Los cuatro datos del huésped conservaron sus valores, incluido el correo para poder corregirlo. |
 | Corregí el correo y cambié el valor del campo oculto `salida` para que coincidiera con `entrada`. | Bajo el precio aparecieron «La salida debe ser posterior a la entrada.» y el enlace «Corregir las fechas en la búsqueda». El resumen mantuvo las fechas originales y el formulario conservó los datos del huésped. |
+
+## Rechazo de reservas con entrada en el pasado
+
+Añadí la regla `after_or_equal:today` al campo `entrada` en `DisponibilidadController::index()`, `ReservaController::create()` y `ReservaController::store()`. La aplicación permite elegir hoy como fecha de entrada y exige que la salida sea posterior. Al confirmar, vuelve a validar la entrada antes de iniciar la transacción.
+
+### Pruebas desde el navegador
+
+| Prueba | Resultado observado |
+|---|---|
+| Buscar con entrada ayer y salida mañana. | La búsqueda mostró «La fecha de entrada debe ser hoy o posterior.». |
+| Cambiar la entrada a hoy y mantener la salida de mañana. | La búsqueda aceptó las fechas y mostró el resultado de disponibilidad. |
+| Abrir en una pestaña nueva el enlace de la habitación 201 con entrada el 02/12/2026 y salida el 04/12/2026. | Volví a disponibilidad con las dos fechas en los campos y el aviso de entrada pasada. |
+| Abrir un formulario para fechas futuras, completar los datos del huésped y cambiar solo la entrada oculta al 02/12/2026 antes de confirmar. | El formulario mostró el aviso debajo del precio y conservó los datos del huésped. |

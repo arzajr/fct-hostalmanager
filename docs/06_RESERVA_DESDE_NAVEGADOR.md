@@ -8,7 +8,9 @@ Desde la [consulta de disponibilidad](05_CONSULTA_DE_DISPONIBILIDAD.md), el enla
 /habitaciones/1/reservar?entrada=2026-12-17&salida=2026-12-19
 ```
 
-El `1` de la ruta es el ID interno de la habitación. `ReservaController::create()` valida las fechas, busca la habitación en el Hotel Restaurante Las Vegas y obtiene su tipo para calcular el precio con `ReservationPriceCalculator::calculate()`.
+El `1` de la ruta es el ID interno de la habitación. Antes de calcular el precio, `ReservaController::create()` comprueba que la entrada sea hoy o posterior y que la salida sea posterior a la entrada. Si se abre un enlace guardado cuya entrada ya ha pasado, el navegador vuelve a disponibilidad. El formulario de búsqueda conserva ambas fechas y muestra «La fecha de entrada debe ser hoy o posterior.».
+
+Si las fechas son válidas, el controlador busca la habitación en el Hotel Restaurante Las Vegas y utiliza su tipo para calcular el precio con `ReservationPriceCalculator::calculate()`.
 
 El precio se calcula también cuando se accede al formulario mediante un enlace directo. Si alguna noche carece de tarifa o tiene varias tarifas vigentes, `create()` captura la `DomainException` y redirige a la consulta de disponibilidad con las fechas solicitadas. La página muestra el aviso «No se puede calcular el precio de esta habitación para las fechas seleccionadas.».
 

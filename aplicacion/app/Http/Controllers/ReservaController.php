@@ -7,15 +7,32 @@ use App\Services\ReservationService;
 use DateTimeImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Validator;
 
 class ReservaController extends Controller
 {
     public function create(Request $request, int $habitacionId, ReservationPriceCalculator $calculador)
     {
-        $fechas = $request->validate([
-            'entrada' => ['required', 'date_format:Y-m-d'],
+        $validador = Validator::make($request->only(['entrada', 'salida']), [
+            'entrada' => ['required', 'date_format:Y-m-d', 'after_or_equal:today'],
             'salida' => ['required', 'date_format:Y-m-d', 'after:entrada'],
+        ], [
+            'entrada.required' => 'Indica la fecha de entrada.',
+            'entrada.date_format' => 'La fecha de entrada debe tener el formato AAAA-MM-DD.',
+            'entrada.after_or_equal' => 'La fecha de entrada debe ser hoy o posterior.',
+            'salida.required' => 'Indica la fecha de salida.',
+            'salida.date_format' => 'La fecha de salida debe tener el formato AAAA-MM-DD.',
+            'salida.after' => 'La salida debe ser posterior a la entrada.',
         ]);
+
+        if ($validador->fails()) {
+            return redirect()
+                ->route('disponibilidad')
+                ->withErrors($validador)
+                ->withInput($request->only(['entrada', 'salida']));
+        }
+
+        $fechas = $validador->validated();
 
         $habitacion = DB::table('rooms')
             ->join('establishments', 'rooms.establishment_id', '=', 'establishments.id')
@@ -46,13 +63,14 @@ class ReservaController extends Controller
     public function store(Request $request, int $habitacionId, ReservationService $reservas)
     {
         $datos = $request->validate([
-            'entrada' => ['required', 'date_format:Y-m-d'],
+            'entrada' => ['required', 'date_format:Y-m-d', 'after_or_equal:today'],
             'salida' => ['required', 'date_format:Y-m-d', 'after:entrada'],
             'first_name' => ['required', 'string', 'max:100'],
             'last_name' => ['required', 'string', 'max:150'],
             'email' => ['required', 'email', 'max:255'],
             'phone' => ['required', 'string', 'max:30'],
         ], [
+            'entrada.after_or_equal' => 'La fecha de entrada debe ser hoy o posterior.',
             'entrada.required' => 'Indica la fecha de entrada.',
             'entrada.date_format' => 'La fecha de entrada debe tener el formato AAAA-MM-DD.',
             'salida.required' => 'Indica la fecha de salida.',

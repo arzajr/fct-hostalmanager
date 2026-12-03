@@ -16,7 +16,7 @@ El proceso continúa en [Reserva desde el navegador](06_RESERVA_DESDE_NAVEGADOR.
 
 La ruta `GET /disponibilidad`, definida en `aplicacion/routes/web.php`, dirige la petición al método `index()` de `DisponibilidadController`.
 
-1. **Validación de las fechas.** Si la petición incluye `entrada` o `salida`, el controlador exige ambos campos, comprueba que tengan el formato `Y-m-d` y que la salida sea posterior a la entrada. Si falla la validación, la vista muestra el mensaje de error y utiliza `old()` para conservar los valores introducidos.
+1. **Validación de las fechas.** Si la petición incluye `entrada` o `salida`, el controlador exige ambos campos en formato `Y-m-d`. La entrada puede ser hoy o una fecha posterior (`after_or_equal:today`) y la salida debe ser posterior a la entrada (`after:entrada`). Si la validación falla, el formulario muestra el mensaje en español y recupera las fechas introducidas mediante `old()`.
 2. **Selección de las habitaciones.** El controlador relaciona `rooms` con `establishments`, filtra por el `slug` `hotel-restaurante-las-vegas` y obtiene las habitaciones ordenadas por número. Recupera `rooms.id` y `rooms.number` para identificar cada habitación, y `rooms.room_type_id` para consultar las tarifas de su tipo.
 3. **Estado y ocupación.** Para cada habitación, el controlador llama a `RoomAvailabilityService::estaDisponible()` con su ID y las fechas validadas. Si la habitación está activa y ninguna reserva `pending` o `confirmed` se solapa con la estancia, pasa a comprobar las tarifas.
 4. **Cobertura de tarifas.** El controlador llama a `ReservationPriceCalculator::calculate()` con el tipo de habitación y las fechas. Si falta una tarifa o coinciden varias para alguna noche, captura la `DomainException`, descarta esa habitación y continúa con la siguiente. Si el cálculo se completa, incorpora la habitación a `$disponibles`.
@@ -61,3 +61,12 @@ Al pulsar **Buscar**, la página mostró el mensaje «La salida debe ser posteri
 La estancia comprendía tres noches: el 30 y el 31 de diciembre y el 1 de enero. La tarifa del tipo Doble cubría las dos noches de diciembre, pero faltaba una tarifa para la noche del 1 de enero. El 2 de enero era el día de salida.
 
 Al pulsar **Buscar**, la habitación **201** quedó fuera de los resultados y la página mostró «No hay habitaciones disponibles para estas fechas.».
+
+### 3.5. Fecha mínima de entrada
+
+La prueba se realizó el 03/12/2026. Se mantuvo la salida en el 04/12/2026 y se cambió únicamente la entrada.
+
+| Entrada | Resultado observado |
+|---|---|
+| 02/12/2026, día anterior a la consulta | El formulario mostró «La fecha de entrada debe ser hoy o posterior.». |
+| 03/12/2026, mismo día de la consulta | La aplicación aceptó las fechas y mostró el resultado de disponibilidad. |

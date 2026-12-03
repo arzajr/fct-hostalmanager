@@ -15,9 +15,10 @@ class DisponibilidadController extends Controller
     {
         if ($request->hasAny(['entrada', 'salida'])) {
             $fechas = $request->validate([
-                'entrada' => ['required', 'date_format:Y-m-d'],
+                'entrada' => ['required', 'date_format:Y-m-d', 'after_or_equal:today'],
                 'salida' => ['required', 'date_format:Y-m-d', 'after:entrada'],
             ], [
+                'entrada.after_or_equal' => 'La fecha de entrada debe ser hoy o posterior.',
                 'entrada.required' => 'Indica la fecha de entrada.',
                 'salida.required' => 'Indica la fecha de salida.',
                 'entrada.date_format' => 'La fecha de entrada debe tener el formato AAAA-MM-DD.',
