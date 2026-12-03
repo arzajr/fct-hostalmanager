@@ -45,7 +45,7 @@
         </p>
     </fieldset>
 
-    <button type="submit">Comprobar datos</button>
+    <button type="submit">Confirmar reserva</button>
 </form>
 
     <a href="{{ route('disponibilidad', $fechas) }}">Volver a la búsqueda</a>
