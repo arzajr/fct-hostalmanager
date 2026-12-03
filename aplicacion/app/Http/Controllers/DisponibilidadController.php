@@ -35,7 +35,7 @@ class DisponibilidadController extends Controller
 
             foreach ($habitaciones as $habitacion) {
                 if ($disponibilidad->estaDisponible($habitacion->id, $entrada, $salida)) {
-                    $disponibles[] = $habitacion->number;
+                    $disponibles[] = $habitacion;
                 }
             }
 

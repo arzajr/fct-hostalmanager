@@ -448,3 +448,36 @@ Retiré `dd()`, pasé la lista a la vista y repetí ambas búsquedas desde el fo
 Con estas dos búsquedas comprobé desde el navegador que la reserva `4` bloqueaba las noches del 15 y del 16 y que la habitación admitía una nueva entrada el mismo día 17. También verifiqué que, al abrir `/disponibilidad` sin fechas, aparecía únicamente el formulario.
 
 La explicación de la consulta y sus casos de prueba se recoge en [Consulta de disponibilidad de habitaciones](05_CONSULTA_DE_DISPONIBILIDAD.md).
+
+### Creación y confirmación de una reserva desde el navegador
+
+Amplié la lista de habitaciones disponibles con un enlace **Reservar**. Hasta ese momento, el controlador enviaba a Blade únicamente el número de cada habitación. Pasé a conservar también su ID para poder mostrar «Habitación 201» y utilizar su identificador interno (`1`) al abrir el formulario. El enlace mantiene las fechas de entrada y salida elegidas en la búsqueda.
+
+Creé `ReservaController` y la vista `reservas/create.blade.php`. La petición `GET /habitaciones/{habitacionId}/reservar` llega al método `create()`, que valida las fechas, busca la habitación dentro del Hotel Restaurante Las Vegas y obtiene su `room_type_id` para calcular el precio con `ReservationPriceCalculator::calculate()`. Para este servicio convertí las fechas validadas a `DateTimeImmutable`.
+
+Probé el recorrido con la habitación `201`, con entrada el 17 y salida el 19 de diciembre de 2026. La página mostró la habitación elegida, ambas fechas y un total de **120,00 €**, correspondiente a dos noches a 60 €. Añadí también un enlace para volver a la búsqueda conservando las fechas.
+
+### Datos del huésped y envío del formulario
+
+Añadí al formulario los campos de nombre, apellidos, correo electrónico y teléfono. Configuré el envío mediante `POST` a la misma dirección de la habitación. La ruta `reservas.store` dirige la petición al método `store()`. El formulario incluye `@csrf` y envía la entrada y la salida mediante dos campos ocultos.
+
+Antes de conectar el guardado, utilicé temporalmente `dd($habitacionId, $datos)` para comprobar qué recibía el controlador. Obtuve el ID `1` y los seis valores esperados: las dos fechas y los cuatro datos del huésped. Una vez comprobado el envío, retiré `dd()` y cambié el texto del botón a **Confirmar reserva**.
+
+### Guardado del huésped y de la reserva
+
+En `store()` validé los datos recibidos y comprobé que la habitación pertenecía al establecimiento. Agrupé el alta del huésped y la llamada a `ReservationService::crear()` dentro de una misma transacción. Primero inserté la ficha en `guests`, recuperé su ID con `insertGetId()` y lo pasé al servicio junto con el ID de la habitación y las fechas.
+
+Reutilicé así el flujo que había probado el día anterior en Tinker. En el momento de confirmar, el servicio bloquea la fila de la habitación, vuelve a comprobar su disponibilidad y calcula el importe que guarda en `reservations.total_price`. El precio mostrado en el formulario sirve para que el huésped revise la estancia antes de enviarla.
+
+Confirmé desde el navegador la reserva de la `201` del **17 al 19 de diciembre**. La aplicación volvió a la página de disponibilidad y mostró el número de reserva generado. Al repetir la búsqueda para esas mismas fechas, la habitación dejó de aparecer entre los resultados.
+
+### Prueba con dos pestañas y comprobación en MariaDB
+
+Para comprobar qué ocurre cuando la disponibilidad cambia mientras se rellena el formulario, abrí en dos pestañas la reserva de la habitación `201` del **19 al 21 de diciembre**. Ambas mostraban la misma estancia antes de que se confirmara ninguna reserva.
+
+| Acción | Resultado observado |
+|---|---|
+| Confirmé la reserva desde la primera pestaña. | La aplicación mostró el mensaje de confirmación con el número de reserva. |
+| Sin recargar la segunda pestaña, envié el formulario con los datos de otro huésped. | La aplicación volvió a la búsqueda con las fechas seleccionadas y mostró «La habitación ya no está disponible para esas fechas.». |
+
+Por último, comprobé los datos desde Tinker. El recuento de reservas confirmadas para `room_id = 1` del 19 al 21 de diciembre devolvió `1`. La búsqueda del correo utilizado en el segundo intento devolvió `false` en `guests`. Con estas dos consultas verifiqué que se conservó la primera reserva y que la transacción deshizo el alta del huésped cuyo intento fue rechazado.

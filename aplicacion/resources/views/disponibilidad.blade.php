@@ -9,12 +9,20 @@
 <body>
     <h1>Consultar disponibilidad · Hotel Restaurante Las Vegas</h1>
 
+    @if (session('confirmacion'))
+    <p role="status">{{ session('confirmacion') }}</p>
+    @endif
+
+    @if (session('aviso'))
+    <p role="alert">{{ session('aviso') }}</p>
+    @endif
+
     @if ($errors->any())
-        <ul>
-            @foreach ($errors->all() as $error)
-                <li>{{ $error }}</li>
-            @endforeach
-        </ul>
+    <ul>
+        @foreach ($errors->all() as $error)
+        <li>{{ $error }}</li>
+        @endforeach
+    </ul>
     @endif
 
     <form method="GET" action="{{ route('disponibilidad') }}">
@@ -33,15 +41,22 @@
     <h2>Habitaciones disponibles</h2>
 
     @if (count($disponibles) === 0)
-        <p>No hay habitaciones disponibles para estas fechas.</p>
+    <p>No hay habitaciones disponibles para estas fechas.</p>
     @else
-        <ul>
-            @foreach ($disponibles as $numero)
-                <li>Habitación {{ $numero }}</li>
-            @endforeach
-        </ul>
+    <ul>
+        @foreach ($disponibles as $habitacion)
+        <li>
+            Habitación {{ $habitacion->number }}
+            <a href="{{ route('reservas.create', [
+                'habitacionId' => $habitacion->id,
+                'entrada' => request('entrada'),
+                'salida' => request('salida'),
+            ]) }}">Reservar</a>
+        </li>
+        @endforeach
+    </ul>
     @endif
-@endisset
+    @endisset
 
 </body>
 
