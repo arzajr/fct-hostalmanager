@@ -10,7 +10,7 @@ Al pulsar **Buscar**, el navegador envía las fechas mediante una petición GET.
 
 El formulario conserva las fechas seleccionadas y muestra las habitaciones libres. Cada resultado incluye el número de habitación y un enlace **Reservar**, que abre el formulario de reserva con la entrada y la salida elegidas. Si ninguna habitación está disponible, aparece el mensaje «No hay habitaciones disponibles para estas fechas.».
 
-El proceso continúa en [Reserva desde el navegador](06_RESERVA_DESDE_EL_NAVEGADOR.md).
+El proceso continúa en [Reserva desde el navegador](06_RESERVA_DESDE_NAVEGADOR.md).
 
 ## 2. Funcionamiento
 

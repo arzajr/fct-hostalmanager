@@ -481,3 +481,111 @@ Para comprobar qué ocurre cuando la disponibilidad cambia mientras se rellena e
 | Sin recargar la segunda pestaña, envié el formulario con los datos de otro huésped. | La aplicación volvió a la búsqueda con las fechas seleccionadas y mostró «La habitación ya no está disponible para esas fechas.». |
 
 Por último, comprobé los datos desde Tinker. El recuento de reservas confirmadas para `room_id = 1` del 19 al 21 de diciembre devolvió `1`. La búsqueda del correo utilizado en el segundo intento devolvió `false` en `guests`. Con estas dos consultas verifiqué que se conservó la primera reserva y que la transacción deshizo el alta del huésped cuyo intento fue rechazado.
+
+## Panel de recepción y cancelación de reservas
+
+### Revisión del acceso y creación de la cuenta de recepción
+
+Empecé comprobando si la aplicación ya tenía un inicio de sesión. Ejecuté `sail artisan route:list --path=login` y no obtuve coincidencias. Después revisé el listado completo de rutas para comprobar si el acceso estaba registrado con otro nombre. Entre las siete rutas existentes estaban las de disponibilidad y reserva del huésped, pero todavía no había una entrada al panel de recepción.
+
+Revisé `app/Models/User.php`. El modelo ya heredaba de `Authenticatable` y tenía configurado el atributo `password` con el cast `hashed`. Desde Tinker consulté los campos `id`, `role` y `establishment_id` de los usuarios existentes. El resultado fue `[]`. Busqué el Hotel Restaurante Las Vegas por su `slug`, `hotel-restaurante-las-vegas`, y comprobé que su ID en la base de desarrollo era `1`.
+
+Creé `database/seeders/StaffUserSeeder.php` para preparar la cuenta `recepcion@hostalmanager.test`. El seeder busca el establecimiento por su `slug` y detiene la ejecución si no lo encuentra. Utilicé `User::firstOrNew()` para localizar la cuenta por correo y asigné directamente el nombre, el rol `staff` y el `establishment_id` obtenido. Si la cuenta es nueva, el seeder pide la contraseña por terminal con la escritura oculta, comprueba que no esté vacía y la asigna al modelo para que Laravel guarde su hash. Si vuelvo a ejecutar el seeder, reutiliza la cuenta y conserva su contraseña.
+
+Ejecuté `sail artisan db:seed --class=StaffUserSeeder` y comprobé desde Tinker que la cuenta se había guardado con `role = staff` y `establishment_id = 1`.
+
+### Inicio de sesión y protección del panel
+
+Creé `LoginController` y la vista `resources/views/auth/login.blade.php`. Registré `GET /login` para mostrar el formulario y `POST /login` para procesarlo. Comprobé con `sail artisan route:list --path=login` que ambas rutas apuntaban a los métodos `create()` y `store()` del controlador.
+
+El formulario envía el correo y la contraseña e incluye `@csrf`. En `store()` validé los campos y utilicé `Auth::attempt()` para comprobar las credenciales. Si el intento falla, el controlador vuelve al formulario con el mensaje «El correo o la contraseña son incorrectos.». La vista muestra los errores y recupera el correo mediante `old('email')`. Si las credenciales son válidas, el controlador regenera el identificador de sesión y redirige a `/panel/reservas`.
+
+Antes de implementar el listado, protegí `GET /panel/reservas` con el middleware `auth` y dejé como respuesta provisional el texto «Panel de recepción». Así pude comprobar el acceso por separado en una ventana privada.
+
+| Prueba | Resultado observado |
+|---|---|
+| Abrí `/panel/reservas` sin iniciar sesión. | La aplicación me redirigió a `/login`. |
+| Introduje el correo de recepción con una contraseña incorrecta. | Vi el mensaje de error. El formulario conservó el correo y dejó vacía la contraseña. |
+| Introduje las credenciales correctas. | Llegué a `/panel/reservas` y vi el texto «Panel de recepción». |
+
+### Listado de reservas por establecimiento
+
+Creé `app/Http/Controllers/Panel/ReservaController.php` para las operaciones de recepción. En `routes/web.php` lo importé con el alias `PanelReservaController`, ya que el flujo público del huésped también utiliza una clase llamada `ReservaController`.
+
+En el método `index()` obtuve el establecimiento con `$request->user()->establishment_id`. Como cada reserva está vinculada a una habitación mediante `room_id`, uní `reservations` con `rooms` y filtré por `rooms.establishment_id`. Seleccioné también `rooms.number` con el alias `room_number` para que recepción pudiera ver el número de la habitación. Ordené los resultados por fecha de entrada y, en caso de empate, por ID de reserva.
+
+Conecté la ruta protegida con `index()` y creé `resources/views/panel/reservas/index.blade.php`. La tabla muestra el número de reserva, la habitación, la entrada, la salida, el estado y el precio total. Utilicé `@forelse` para mostrar un mensaje cuando el establecimiento no tiene reservas.
+
+En la sesión de Las Vegas aparecieron cinco reservas de la habitación `201`. Este era su estado antes de probar la cancelación desde el panel:
+
+| Reserva | Entrada | Salida | Estado | Precio total |
+|---|---|---|---|---|
+| 4 | 15/12/2026 | 17/12/2026 | `confirmed` | 120,00 € |
+| 5 | 17/12/2026 | 19/12/2026 | `cancelled` | 120,00 € |
+| 7 | 17/12/2026 | 19/12/2026 | `confirmed` | 120,00 € |
+| 6 | 19/12/2026 | 21/12/2026 | `cancelled` | 120,00 € |
+| 8 | 19/12/2026 | 21/12/2026 | `confirmed` | 120,00 € |
+
+Para comprobar el filtro, consulté `establishments` desde Tinker. Como solo existía Las Vegas, creé un segundo establecimiento con el nombre «Hostal de prueba» y el `slug` `hostal-prueba-panel`. MariaDB le asignó el ID `3`. Después creé la cuenta `recepcion.prueba@hostalmanager.test` y comprobé que tenía el rol `staff` y `establishment_id = 3`.
+
+Conservé la sesión de Las Vegas en la ventana privada y entré con la segunda cuenta en una ventana normal. El panel del Hostal de prueba mostró «Todavía no hay reservas en este establecimiento.». Las cinco reservas de Las Vegas quedaron fuera de su listado.
+
+### Cancelación de una reserva propia
+
+Registré `PATCH /panel/reservas/{reservaId}/cancelar` con el nombre `panel.reservas.cancelar`, el middleware `auth` y la restricción `whereNumber('reservaId')`. Verifiqué con `sail artisan route:list --path=panel/reservas` que Laravel reconocía tanto la ruta de consulta como la de cancelación.
+
+En `Panel\ReservaController::cancelar()` obtuve el establecimiento del usuario conectado y preparé una consulta con los IDs de sus habitaciones. La actualización exige que coincidan el ID de la reserva solicitada, una habitación de ese establecimiento y un estado `pending` o `confirmed`. Si se cumplen las tres condiciones, cambia el estado a `cancelled` y actualiza `updated_at`. La fila permanece en `reservations` para poder consultar el historial.
+
+Utilicé el número de filas actualizadas para decidir qué mensaje mostrar al volver al listado. Si se modifica una reserva, el controlador envía la confirmación con su número. Si se modifican cero filas, envía el aviso «No se ha podido cancelar la reserva.». Esto cubre también un segundo intento sobre una reserva que ya está cancelada.
+
+Añadí la columna «Acciones» a la tabla. Para cada reserva pendiente o confirmada, Blade genera un formulario con `@csrf` y `@method('PATCH')` que apunta al ID de esa fila. Ajusté a siete columnas el mensaje del listado vacío e incorporé los mensajes de sesión `confirmacion` y `aviso`. Antes de cancelar, comprobé que el botón aparecía en las reservas `4`, `7` y `8`. Las reservas `5` y `6`, que ya estaban canceladas, tenían la celda de acciones vacía.
+
+### Comprobación de la cancelación y de la disponibilidad
+
+Desde el panel de Las Vegas cancelé la reserva `7` de la habitación `201`, con entrada el 17 y salida el 19 de diciembre. La aplicación mostró «Reserva 7 cancelada.». La fila siguió visible con estado `cancelled` y desapareció su botón de cancelación.
+
+Después repetí la búsqueda pública del 17 al 19 de diciembre. La habitación `201` volvió a aparecer y, al pulsar «Reservar», el formulario mostró **120,00 €** por las dos noches. Para esas fechas, las reservas `5` y `7` ya estaban canceladas. La reserva `4` terminaba el día 17 y la `8` empezaba el 19, de modo que ninguna ocupaba las noches que acababan de quedar libres.
+
+### Cierre de sesión
+
+Añadí `destroy()` a `LoginController` y registré `POST /logout` con el nombre `logout` y el middleware `auth`. El método llama a `Auth::logout()`, invalida la sesión, regenera el token CSRF y redirige al formulario de acceso. Comprobé la ruta con `sail artisan route:list --path=logout` y añadí al panel el formulario «Cerrar sesión» con `@csrf`.
+
+Probé el botón desde la cuenta de Las Vegas y volví a `/login`. Después escribí directamente `/panel/reservas` en la misma ventana. La aplicación volvió a pedirme las credenciales, lo que confirmó que la sesión anterior ya no daba acceso al panel.
+
+La descripción del panel y las comprobaciones realizadas desde el navegador se recogen en [Panel de recepción](07_PANEL_DE_RECEPCION.md).
+
+## Prueba automática de cancelación entre establecimientos
+
+### Comprobación de la base de datos de pruebas
+
+La prueba con dos sesiones había demostrado que la cuenta del segundo hostal veía su listado vacío. Quedaba por comprobar qué ocurría si el controlador de cancelación recibía el ID de una reserva de otro establecimiento. Para verificar también el estado final de esa reserva en MariaDB, preparé una prueba de funcionalidad de Laravel.
+
+Primero revisé la configuración. En `.env`, la aplicación utilizaba `DB_CONNECTION=mariadb` y `DB_DATABASE=laravel`. No había un archivo `.env.testing`, pero `phpunit.xml` definía `DB_DATABASE` con el valor `testing`.
+
+Antes de preparar los datos, creé `tests/Feature/ConexionDePruebasTest.php`. Desde la propia prueba ejecuté `SELECT DATABASE() AS nombre` y comprobé que MariaDB devolvía `testing`. La ejecución terminó con una prueba superada y una comprobación. Así confirmé qué base de datos estaba abierta durante los tests.
+
+### Preparación del caso y primera ejecución
+
+Creé `tests/Feature/CancelacionReservaTest.php` y apliqué `RefreshDatabase` en la clase. Dentro del método de prueba preparé dos establecimientos, «Hostal A» y «Hostal B». Utilicé los identificadores devueltos por `insertGetId()` para construir las relaciones sin depender de los IDs de la base de desarrollo.
+
+Con `User::factory()` creé una cuenta `staff` vinculada al hostal A. Para el hostal B creé un tipo de habitación Doble con capacidad para dos personas, la habitación `201` y una reserva asociada a un huésped de prueba. Dejé la reserva en estado `confirmed`, con entrada el 17, salida el 19 de diciembre de 2026 y un importe de `120.00`.
+
+La primera ejecución se detuvo al intentar insertar el hostal A. Había incluido únicamente `name` y `slug`, y MariaDB devolvió el error `1364` porque `establishments.phone` no tenía valor por defecto. El resultado fue `1 failed (0 assertions)`: el fallo ocurrió al preparar los datos, antes de enviar la petición de cancelación. Completé ambos establecimientos con teléfono, dirección, ciudad y código postal, y repetí la prueba.
+
+### Petición de cancelación y resultado
+
+Con `actingAs($recepcionHostalA)` ejecuté la petición como la cuenta del hostal A. Envié un `PATCH` a `panel.reservas.cancelar` con el ID de la reserva confirmada del hostal B. Comprobé el resultado en tres puntos:
+
+| Comprobación | Resultado |
+|---|---|
+| Destino después de la petición | La aplicación redirigió a `panel.reservas.index`. |
+| Mensaje de sesión | La clave `aviso` contenía «No se ha podido cancelar la reserva.». |
+| Estado guardado en MariaDB | `assertDatabaseHas()` encontró la reserva del hostal B con el mismo ID y estado `confirmed`. |
+
+Ejecuté la prueba desde `aplicacion/`:
+
+```bash
+sail artisan test tests/Feature/CancelacionReservaTest.php
+```
+
+El resultado final fue `PASS`, con **1 prueba superada y 4 comprobaciones**. La consulta final a `reservations` confirmó que el intento desde la cuenta del hostal A dejó intacta la reserva del hostal B.

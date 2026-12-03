@@ -3,6 +3,8 @@
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\DisponibilidadController;
 use App\Http\Controllers\ReservaController;
+use App\Http\Controllers\LoginController;
+use App\Http\Controllers\Panel\ReservaController as PanelReservaController;
 
 Route::get('/', function () {
     return view('welcome');
@@ -11,10 +13,29 @@ Route::get('/', function () {
 Route::get('/disponibilidad', [DisponibilidadController::class, 'index'])
     ->name('disponibilidad');
 
+
 Route::get('/habitaciones/{habitacionId}/reservar', [ReservaController::class, 'create'])
     ->whereNumber('habitacionId')
     ->name('reservas.create');
 
-    Route::post('/habitaciones/{habitacionId}/reservar', [ReservaController::class, 'store'])
+Route::post('/habitaciones/{habitacionId}/reservar', [ReservaController::class, 'store'])
     ->whereNumber('habitacionId')
     ->name('reservas.store');
+
+
+Route::get('/login', [LoginController::class, 'create'])->name('login');
+
+Route::post('/login', [LoginController::class, 'store'])->name('login.store');
+
+Route::post('/logout', [LoginController::class, 'destroy'])
+    ->middleware('auth')
+    ->name('logout');
+
+Route::get('/panel/reservas', [PanelReservaController::class, 'index'])
+    ->middleware('auth')
+    ->name('panel.reservas.index');
+
+Route::patch('/panel/reservas/{reservaId}/cancelar', [PanelReservaController::class, 'cancelar'])
+    ->middleware('auth')
+    ->whereNumber('reservaId')
+    ->name('panel.reservas.cancelar');
