@@ -22,6 +22,14 @@ El huésped introduce su nombre, apellidos, correo electrónico y teléfono. Al 
 
 El formulario incluye el token de Laravel mediante `@csrf` y envía la entrada y la salida en dos campos ocultos. El controlador valida los datos del huésped, comprueba que la salida sea posterior a la entrada y verifica que la habitación pertenezca al establecimiento.
 
+### Si falla la validación
+
+Si `ReservaController::store()` rechaza algún dato del envío, Laravel vuelve al formulario antes de iniciar la transacción. En ese intento no se crea la ficha del huésped ni se guarda la reserva.
+
+La vista recupera con `old()` el nombre, los apellidos, el correo electrónico y el teléfono. Si uno de estos campos contiene un error, `@error` muestra el mensaje en español junto al campo correspondiente. Por ejemplo, si el correo tiene un formato inválido, aparece «Introduce un correo electrónico válido.» y el huésped puede corregirlo sin volver a rellenar los demás campos.
+
+Los errores de entrada o salida aparecen debajo del precio, junto al enlace **Corregir las fechas en la búsqueda**. El resumen de la estancia y los campos ocultos conservan las fechas con las que se calculó el precio mostrado.
+
 ## 3. Guardado de la reserva
 
 El controlador inicia una transacción e inserta la ficha del huésped en `guests`. Con el ID obtenido, llama a `ReservationService::crear()` y le pasa también el ID de la habitación y las fechas validadas.

@@ -607,3 +607,16 @@ Actualicé la búsqueda para que, después de comprobar el estado de la habitaci
 La prueba del formulario me permitió comprobar que el servidor vuelve a calcular el precio al confirmar la reserva. Si ese cálculo falla después de insertar al huésped, la transacción revierte su alta.
 
 Tras la corrección, Pint verificó los 48 archivos y las cuatro pruebas automáticas existentes pasaron con siete aserciones. El caso concreto de la noche sin tarifa quedó comprobado manualmente.
+
+## Validación del formulario de reserva
+
+Añadí mensajes de validación en español en `ReservaController::store()`. En `reservas/create.blade.php` utilicé `@error` para mostrar el mensaje junto al campo que necesita corrección y `old()` para recuperar el nombre, los apellidos, el correo y el teléfono tras un envío rechazado.
+
+Los errores de entrada y salida se muestran bajo el precio, con un enlace para corregir las fechas en la búsqueda. El resumen y los campos ocultos conservan las fechas originales de la estancia con las que se calculó el importe mostrado.
+
+### Pruebas desde el navegador
+
+| Prueba | Resultado observado |
+|---|---|
+| Añadí temporalmente `novalidate` al formulario desde el inspector y envié `correo-sin-arroba` como correo. | Apareció «Introduce un correo electrónico válido.» junto al campo. Los cuatro datos del huésped conservaron sus valores, incluido el correo para poder corregirlo. |
+| Corregí el correo y cambié el valor del campo oculto `salida` para que coincidiera con `entrada`. | Bajo el precio aparecieron «La salida debe ser posterior a la entrada.» y el enlace «Corregir las fechas en la búsqueda». El resumen mantuvo las fechas originales y el formulario conservó los datos del huésped. |

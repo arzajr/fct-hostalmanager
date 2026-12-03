@@ -52,6 +52,28 @@ class ReservaController extends Controller
             'last_name' => ['required', 'string', 'max:150'],
             'email' => ['required', 'email', 'max:255'],
             'phone' => ['required', 'string', 'max:30'],
+        ], [
+            'entrada.required' => 'Indica la fecha de entrada.',
+            'entrada.date_format' => 'La fecha de entrada debe tener el formato AAAA-MM-DD.',
+            'salida.required' => 'Indica la fecha de salida.',
+            'salida.date_format' => 'La fecha de salida debe tener el formato AAAA-MM-DD.',
+            'salida.after' => 'La salida debe ser posterior a la entrada.',
+
+            'first_name.required' => 'Indica tu nombre.',
+            'first_name.string' => 'El nombre debe ser un texto.',
+            'first_name.max' => 'El nombre puede tener hasta 100 caracteres.',
+
+            'last_name.required' => 'Indica tus apellidos.',
+            'last_name.string' => 'Los apellidos deben ser un texto.',
+            'last_name.max' => 'Los apellidos pueden tener hasta 150 caracteres.',
+
+            'email.required' => 'Indica tu correo electrónico.',
+            'email.email' => 'Introduce un correo electrónico válido.',
+            'email.max' => 'El correo electrónico puede tener hasta 255 caracteres.',
+
+            'phone.required' => 'Indica tu teléfono.',
+            'phone.string' => 'El teléfono debe ser un texto.',
+            'phone.max' => 'El teléfono puede tener hasta 30 caracteres.',
         ]);
 
         $habitacion = DB::table('rooms')
