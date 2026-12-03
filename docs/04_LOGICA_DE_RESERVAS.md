@@ -9,7 +9,7 @@ El servicio `App\Services\ReservationPriceCalculator`, en `aplicacion/app/Servic
 - La salida debe ser posterior a la entrada. Si es igual o anterior, el método lanza una `InvalidArgumentException`.
 - Se cobra desde la noche de entrada hasta la noche anterior a la salida. Una reserva del 10 al 12 de diciembre comprende las noches del 10 y del 11.
 - Para cada noche se consulta `room_rates` por `room_type_id`. Una tarifa está vigente si `valid_from <= fecha` y `fecha <= valid_until`. La última noche de vigencia está incluida.
-- Si hay exactamente una tarifa, se suma su `price_per_night`. Si falta o coinciden varias, el método lanza una `RuntimeException` con la fecha afectada. El total solo se devuelve al completar la estancia.
+- Si hay exactamente una tarifa vigente para la noche, `calculate()` suma su `price_per_night`. Si falta una tarifa o coinciden varias, lanza una `DomainException` cuyo mensaje identifica la fecha afectada. El método devuelve el total una vez comprobadas todas las noches de la estancia.
 
 ### Casos de referencia
 
@@ -67,6 +67,8 @@ El método `RoomAvailabilityService::estaDisponible()` recibe el ID interno de l
 
 El método llama a `haySolapamiento()`. Si una reserva `pending` o `confirmed` de esa habitación comparte al menos una noche con la estancia solicitada, devuelve `false`. Si las fechas están libres, comprueba en `rooms` que existe una habitación con ese ID y con `operational_status` igual a `active`. Una habitación en `maintenance` queda fuera de la disponibilidad aunque todas las noches estén libres.
 
+Para ofrecer una habitación en la búsqueda, `DisponibilidadController::index()` combina dos comprobaciones. Primero llama a `estaDisponible()` para verificar que la habitación está activa y que las fechas están libres. Después llama a `ReservationPriceCalculator::calculate()` con el `room_type_id` y las fechas solicitadas. Si el cálculo lanza una `DomainException`, el controlador omite esa habitación y continúa con la siguiente. Así, cada habitación que aparece en los resultados tiene un precio calculable para toda la estancia.
+
 ### Casos de referencia
 
 Prueba en Tinker con la habitación `201` del Hotel Restaurante Las Vegas,
@@ -89,7 +91,7 @@ La operación se ejecuta dentro de `DB::transaction()` y sigue este orden:
 
 1. Busca la habitación en `rooms` por su ID y bloquea esa fila con `lockForUpdate()`. Si la habitación no existe, lanza una `RuntimeException`.
 2. Llama a `RoomAvailabilityService::estaDisponible()` con el ID de la habitación y las fechas solicitadas. Si la habitación está en mantenimiento o tiene una reserva que bloquea alguna de las noches, lanza una `RuntimeException` con el mensaje «La habitación no está disponible para esas fechas.».
-3. Llama a `ReservationPriceCalculator::calculate()` con el `room_type_id` de la habitación y las fechas de la estancia. Si falta una tarifa o coinciden varias para una misma noche, el cálculo lanza una excepción y la operación se detiene.
+3. Vuelve a calcular el precio mediante `ReservationPriceCalculator::calculate()`, usando el `room_type_id` de la habitación y las fechas solicitadas. Si alguna noche carece de tarifa o tiene varias tarifas vigentes, se propaga la `DomainException` y la ejecución se detiene antes de insertar la reserva. Si el cálculo se completa, el importe obtenido en este paso es el que se guarda en `total_price`.
 4. Inserta la reserva en `reservations` con el huésped, la habitación, las fechas, el estado `confirmed` y el importe calculado en `total_price`. Obtiene el ID de la nueva fila mediante `insertGetId()`.
 
 ### Transacción y bloqueo de la habitación

@@ -589,3 +589,21 @@ sail artisan test tests/Feature/CancelacionReservaTest.php
 ```
 
 El resultado final fue `PASS`, con **1 prueba superada y 4 comprobaciones**. La consulta final a `reservations` confirmó que el intento desde la cuenta del hostal A dejó intacta la reserva del hostal B.
+
+## Corrección de reservas con noches sin tarifa
+
+Detecté el problema al buscar la habitación `201` del Hotel Restaurante Las Vegas con entrada el `2026-12-30` y salida el `2027-01-02`. La estancia incluía tres noches y la tarifa de 2026 solo cubría las dos de diciembre. La habitación aparecía en la búsqueda porque estaba libre, pero al abrir el formulario fallaba el cálculo del precio de la noche del `2027-01-01`.
+
+Actualicé la búsqueda para que, después de comprobar el estado de la habitación y los solapamientos, use `ReservationPriceCalculator` para comprobar el precio de la estancia completa. El calculador lanza `DomainException` cuando una noche carece de tarifa o tiene varias tarifas aplicables. También gestioné esa excepción al abrir el formulario y al confirmar la reserva.
+
+### Comprobación manual
+
+| Prueba | Resultado observado |
+|---|---|
+| Buscar la habitación `201` del `2026-12-30` al `2027-01-02` | La búsqueda indicó que no había habitaciones disponibles. |
+| Abrir directamente el formulario de la `201` con esas fechas | Volví a disponibilidad con las fechas solicitadas y el aviso «No se puede calcular el precio de esta habitación para las fechas seleccionadas». |
+| Abrir el formulario para el 22–24 de diciembre, cambiar las fechas enviadas al 30 de diciembre–2 de enero y confirmar | Volví a disponibilidad con el mismo aviso. En Tinker comprobé que había cero huéspedes con el correo de prueba y cero reservas de la `201` para esas fechas. |
+
+La prueba del formulario me permitió comprobar que el servidor vuelve a calcular el precio al confirmar la reserva. Si ese cálculo falla después de insertar al huésped, la transacción revierte su alta.
+
+Tras la corrección, Pint verificó los 48 archivos y las cuatro pruebas automáticas existentes pasaron con siete aserciones. El caso concreto de la noche sin tarifa quedó comprobado manualmente.

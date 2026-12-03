@@ -10,6 +10,8 @@ Desde la [consulta de disponibilidad](05_CONSULTA_DE_DISPONIBILIDAD.md), el enla
 
 El `1` de la ruta es el ID interno de la habitación. `ReservaController::create()` valida las fechas, busca la habitación en el Hotel Restaurante Las Vegas y obtiene su tipo para calcular el precio con `ReservationPriceCalculator::calculate()`.
 
+El precio se calcula también cuando se accede al formulario mediante un enlace directo. Si alguna noche carece de tarifa o tiene varias tarifas vigentes, `create()` captura la `DomainException` y redirige a la consulta de disponibilidad con las fechas solicitadas. La página muestra el aviso «No se puede calcular el precio de esta habitación para las fechas seleccionadas.».
+
 La vista muestra el número **201**, las fechas de la estancia y un total de **120,00 €** por dos noches a 60 €. El enlace **Volver a la búsqueda** permite regresar a la consulta con las mismas fechas.
 
 ![Formulario de la habitación 201 con las fechas del 17 al 19 de diciembre, el precio de 120,00 € y los campos del huésped](capturas/reservas/reservas-1.png "Habitación, fechas, precio y datos del huésped")
@@ -24,7 +26,9 @@ El formulario incluye el token de Laravel mediante `@csrf` y envía la entrada y
 
 El controlador inicia una transacción e inserta la ficha del huésped en `guests`. Con el ID obtenido, llama a `ReservationService::crear()` y le pasa también el ID de la habitación y las fechas validadas.
 
-El servicio bloquea la fila de la habitación y comprueba de nuevo su disponibilidad. Esta segunda comprobación cubre el tiempo transcurrido desde que el huésped abrió el formulario. Si la habitación sigue libre, el servicio calcula el importe con las tarifas de la estancia y guarda la reserva con estado `confirmed` y el precio en `total_price`. Las reglas se detallan en [Lógica de reservas](04_LOGICA_DE_RESERVAS.md).
+El servicio bloquea la fila de la habitación y vuelve a comprobar su disponibilidad para las fechas recibidas en el envío. Si la habitación sigue disponible, calcula de nuevo el importe con las tarifas vigentes para cada noche. Cuando el cálculo se completa, guarda la reserva con estado `confirmed` y el importe recién calculado en `total_price`. Las reglas se detallan en [Lógica de reservas](04_LOGICA_DE_RESERVAS.md).
+
+Si falla el cálculo porque falta una tarifa o coinciden varias para una noche, la excepción interrumpe la operación antes de insertar la reserva. La transacción del controlador revierte el alta del huésped. `ReservaController::store()` captura la `DomainException` fuera de la transacción y devuelve al usuario a la consulta de disponibilidad con las fechas enviadas y el mismo aviso de precio que al abrir el formulario.
 
 Tras la confirmación, el navegador vuelve a la página de disponibilidad y muestra el número de reserva generado. En la prueba del **17 al 19 de diciembre**, al repetir la búsqueda para esas fechas, la habitación 201 dejó de aparecer entre los resultados.
 
@@ -42,3 +46,14 @@ Se abrió el formulario de la habitación **201** del **19 al 21 de diciembre de
 ![Aviso de habitación no disponible al enviar el formulario que seguía abierto en la segunda pestaña](capturas/reservas/reservas-3.png "Rechazo del segundo intento de reserva")
 
 La comprobación posterior en Tinker devolvió **una sola reserva confirmada** para la habitación y las fechas de la prueba. La búsqueda en `guests` del correo utilizado exclusivamente en la segunda pestaña devolvió `false`. Al rechazarse el segundo intento, la transacción revirtió también el alta de ese huésped.
+
+## 5. Prueba con una noche sin tarifa
+
+Se utilizó la habitación **201** con entrada el **30/12/2026** y salida el **02/01/2027**. La tarifa del tipo Doble cubría las noches del 30 y del 31 de diciembre. Faltaba el precio de la noche del 1 de enero.
+
+| Acción | Resultado observado |
+|---|---|
+| Abrir directamente `/habitaciones/1/reservar?entrada=2026-12-30&salida=2027-01-02`. | La aplicación volvió a disponibilidad con las fechas del enlace y mostró «No se puede calcular el precio de esta habitación para las fechas seleccionadas.». |
+| Abrir el formulario para el 22–24 de diciembre, cambiar en el inspector los campos ocultos `entrada` y `salida` a `2026-12-30` y `2027-01-02`, completar los datos del huésped y pulsar **Confirmar reserva**. | La aplicación volvió a disponibilidad con las fechas enviadas y mostró el mismo aviso. |
+
+Después del envío, se hicieron dos consultas en Tinker. La primera devolvió **cero huéspedes** con el correo utilizado en la prueba. La segunda devolvió **cero reservas** para la habitación 201 del Hotel Restaurante Las Vegas con esa entrada y esa salida.
