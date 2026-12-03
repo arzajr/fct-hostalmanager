@@ -2,11 +2,11 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\ReservationPriceCalculator;
+use App\Services\ReservationService;
+use DateTimeImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use App\Services\ReservationPriceCalculator;
-use DateTimeImmutable;
-use App\Services\ReservationService;
 
 class ReservaController extends Controller
 {
@@ -14,7 +14,7 @@ class ReservaController extends Controller
     {
         $fechas = $request->validate([
             'entrada' => ['required', 'date_format:Y-m-d'],
-            'salida'  => ['required', 'date_format:Y-m-d', 'after:entrada'],
+            'salida' => ['required', 'date_format:Y-m-d', 'after:entrada'],
         ]);
 
         $habitacion = DB::table('rooms')
@@ -40,12 +40,12 @@ class ReservaController extends Controller
     public function store(Request $request, int $habitacionId, ReservationService $reservas)
     {
         $datos = $request->validate([
-            'entrada'    => ['required', 'date_format:Y-m-d'],
-            'salida'     => ['required', 'date_format:Y-m-d', 'after:entrada'],
+            'entrada' => ['required', 'date_format:Y-m-d'],
+            'salida' => ['required', 'date_format:Y-m-d', 'after:entrada'],
             'first_name' => ['required', 'string', 'max:100'],
-            'last_name'  => ['required', 'string', 'max:150'],
-            'email'      => ['required', 'email', 'max:255'],
-            'phone'      => ['required', 'string', 'max:30'],
+            'last_name' => ['required', 'string', 'max:150'],
+            'email' => ['required', 'email', 'max:255'],
+            'phone' => ['required', 'string', 'max:30'],
         ]);
 
         $habitacion = DB::table('rooms')
@@ -61,9 +61,9 @@ class ReservaController extends Controller
 
                 $huespedId = DB::table('guests')->insertGetId([
                     'first_name' => $datos['first_name'],
-                    'last_name'  => $datos['last_name'],
-                    'email'      => $datos['email'],
-                    'phone'      => $datos['phone'],
+                    'last_name' => $datos['last_name'],
+                    'email' => $datos['email'],
+                    'phone' => $datos['phone'],
                     'created_at' => $ahora,
                     'updated_at' => $ahora,
                 ]);
@@ -83,7 +83,7 @@ class ReservaController extends Controller
             return redirect()
                 ->route('disponibilidad', [
                     'entrada' => $datos['entrada'],
-                    'salida'  => $datos['salida'],
+                    'salida' => $datos['salida'],
                 ])
                 ->with('aviso', 'La habitación ya no está disponible para esas fechas.');
         }

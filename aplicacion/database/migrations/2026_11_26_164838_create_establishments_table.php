@@ -13,8 +13,8 @@ return new class extends Migration
     {
         Schema::create('establishments', function (Blueprint $table) {
             $table->id();
-            $table ->string('name', 150);
-            $table ->string('slug', 150)->unique();
+            $table->string('name', 150);
+            $table->string('slug', 150)->unique();
             $table->string('email', 255)->nullable();
             $table->string('phone', 30);
             $table->string('address', 255);

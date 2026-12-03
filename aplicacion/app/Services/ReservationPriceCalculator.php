@@ -2,9 +2,9 @@
 
 namespace App\Services;
 
-use RuntimeException;
 use DateTimeImmutable;
 use Illuminate\Support\Facades\DB;
+use RuntimeException;
 
 class ReservationPriceCalculator
 {
@@ -14,9 +14,9 @@ class ReservationPriceCalculator
         DateTimeImmutable $salida
     ) {
 
-    if ($salida <= $entrada) {
-    throw new \InvalidArgumentException('La fecha de salida debe ser posterior a la de entrada.');
-    }
+        if ($salida <= $entrada) {
+            throw new \InvalidArgumentException('La fecha de salida debe ser posterior a la de entrada.');
+        }
 
         $total = 0;
 

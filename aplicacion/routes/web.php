@@ -1,10 +1,10 @@
 <?php
 
-use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\DisponibilidadController;
-use App\Http\Controllers\ReservaController;
 use App\Http\Controllers\LoginController;
 use App\Http\Controllers\Panel\ReservaController as PanelReservaController;
+use App\Http\Controllers\ReservaController;
+use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
     return view('welcome');
@@ -13,7 +13,6 @@ Route::get('/', function () {
 Route::get('/disponibilidad', [DisponibilidadController::class, 'index'])
     ->name('disponibilidad');
 
-
 Route::get('/habitaciones/{habitacionId}/reservar', [ReservaController::class, 'create'])
     ->whereNumber('habitacionId')
     ->name('reservas.create');
@@ -21,7 +20,6 @@ Route::get('/habitaciones/{habitacionId}/reservar', [ReservaController::class, '
 Route::post('/habitaciones/{habitacionId}/reservar', [ReservaController::class, 'store'])
     ->whereNumber('habitacionId')
     ->name('reservas.store');
-
 
 Route::get('/login', [LoginController::class, 'create'])->name('login');
 

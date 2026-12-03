@@ -2,7 +2,6 @@
 
 namespace Database\Seeders;
 
-use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 
@@ -26,12 +25,12 @@ class RoomRateSeeder extends Seeder
             'room_type_id' => $roomTypeId,
             'valid_from' => '2026-01-01',
             'valid_until' => '2026-12-31',
-        ];            
+        ];
 
         $datosRoomRates = [
             'price_per_night' => 60,
         ];
-        
+
         DB::table('room_rates')->updateOrInsert($criterioBusqueda, $datosRoomRates);
     }
 }
