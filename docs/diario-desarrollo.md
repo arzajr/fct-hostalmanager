@@ -415,3 +415,36 @@ El método devolvió `4`. Consulté la reserva por ese ID y comprobé los valore
 Repetí la llamada a `crear()` con el mismo huésped, la misma habitación y las mismas fechas. El servicio lanzó la excepción prevista: `La habitación no está disponible para esas fechas.`
 
 Por último, conté las reservas confirmadas de la habitación `201` con entrada el 15 y salida el 17 de diciembre. El resultado fue `1`. Así comprobé que el primer intento había guardado la reserva con su precio y que el segundo se había rechazado antes de insertar otra fila.
+
+## 3 de diciembre de 2026 · Consulta de disponibilidad desde el navegador
+
+Conecté el servicio de disponibilidad con un formulario web. Tomé como referencia la reserva `4`, que había dejado confirmada el día anterior para la habitación `201` del Hotel Restaurante Las Vegas, con entrada el 15 y salida el 17 de diciembre.
+
+### Ruta, formulario y validación de fechas
+
+Añadí la ruta `GET /disponibilidad` y creé la vista `disponibilidad.blade.php` con los campos de entrada y salida y el botón «Buscar». Primero comprobé que, al enviar el formulario, el navegador incluía las fechas en la URL: `/disponibilidad?entrada=2026-12-15&salida=2026-12-17`.
+
+Después conecté la ruta con `DisponibilidadController@index` y verifiqué la asociación con `sail artisan route:list --path=disponibilidad`. Dejé que la primera visita mostrara el formulario vacío. Para las búsquedas, añadí la validación de ambos campos y exigí que la salida fuera posterior a la entrada.
+
+Probé a introducir el 17 de diciembre en ambos campos. La página mostró «La salida debe ser posterior a la entrada.» y, gracias a `old()`, conservó las dos fechas para poder corregir la búsqueda.
+
+### Integración con el servicio de disponibilidad
+
+Desde el controlador consulté las habitaciones del establecimiento por su `slug`, `hotel-restaurante-las-vegas`. Para cada habitación, llamé a `RoomAvailabilityService::estaDisponible()` con su ID y las fechas validadas. Cuando el servicio devolvía `true`, añadía el número de la habitación a la lista que se mostraría en el navegador.
+
+En la primera prueba convertí las fechas a `DateTimeImmutable` y la llamada falló porque `estaDisponible()` esperaba recibir la entrada como `string`. Revisé la llamada y pasé ambas fechas directamente desde los datos validados, que ya tenían el formato `Y-m-d` esperado por el servicio.
+
+### Comprobación con la habitación 201
+
+Antes de mostrar los resultados en Blade, utilicé `dd($disponibles)` para comprobar qué devolvía el controlador. Del 15 al 17 de diciembre obtuve una lista vacía. Al cambiar la búsqueda al intervalo del 17 al 19, obtuve `["201"]`.
+
+Retiré `dd()`, pasé la lista a la vista y repetí ambas búsquedas desde el formulario:
+
+| Entrada | Salida | Resultado observado |
+|---|---|---|
+| 15/12/2026 | 17/12/2026 | La página mostró «No hay habitaciones disponibles para estas fechas.». |
+| 17/12/2026 | 19/12/2026 | La página mostró «Habitación 201». |
+
+Con estas dos búsquedas comprobé desde el navegador que la reserva `4` bloqueaba las noches del 15 y del 16 y que la habitación admitía una nueva entrada el mismo día 17. También verifiqué que, al abrir `/disponibilidad` sin fechas, aparecía únicamente el formulario.
+
+La explicación de la consulta y sus casos de prueba se recoge en [Consulta de disponibilidad de habitaciones](05_CONSULTA_DE_DISPONIBILIDAD.md).
