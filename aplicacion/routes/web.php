@@ -7,7 +7,7 @@ use App\Http\Controllers\ReservaController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
-    return view('welcome');
+    return redirect()->route('disponibilidad');
 });
 
 Route::get('/disponibilidad', [DisponibilidadController::class, 'index'])

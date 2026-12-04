@@ -24,10 +24,13 @@ El sistema consta de:
 
 ## 📁 Documentación del Proyecto
 Toda la documentación técnica se encuentra organizada en el directorio [`/docs`](./docs):
-* [`01_INSTALACION_Y_ENTORNO.md`](./docs/01_INSTALACION_Y_ENTORNO.md): Guía de instalación rápida y despliegue del entorno con Docker Sail.
+* [`01_INSTALACION_Y_ENTORNO.md`](./docs/01_INSTALACION_Y_ENTORNO.md): Guía de instalación y puesta en marcha del entorno de desarrollo con Docker y Laravel Sail.
 * [`02_BASE_DE_DATOS.md`](./docs/02_BASE_DE_DATOS.md): Estructura de las tablas, relaciones y restricciones de integridad de HostalManager.
-* [`03_SEEDERS.md`](./docs/03_SEEDERS.md): Datos de prueba del establecimiento, tipos de habitación, habitaciones y tarifas, con el orden de ejecución de los seeders.
+* [`03_SEEDERS.md`](./docs/03_SEEDERS.md): Datos de prueba de establecimientos, tipos de habitación, habitaciones, tarifas y personal de recepción, con el orden de ejecución de los seeders.
 * [`04_LOGICA_DE_RESERVAS.md`](./docs/04_LOGICA_DE_RESERVAS.md): Cálculo del precio de una estancia, detección de solapamientos y comprobación de la disponibilidad de una habitación.
+* [`05_CONSULTA_DE_DISPONIBILIDAD.md`](./docs/05_CONSULTA_DE_DISPONIBILIDAD.md): Consulta de habitaciones disponibles desde el navegador, con validación de las fechas de entrada y salida.
+* [`06_RESERVA_DESDE_NAVEGADOR.md`](./docs/06_RESERVA_DESDE_NAVEGADOR.md): Reserva de una habitación desde el navegador, desde la consulta del precio hasta la introducción de los datos del huésped y la confirmación de la estancia.
+* [`07_PANEL_DE_RECEPCION.md`](./docs/07_PANEL_DE_RECEPCION.md): Inicio de sesión del personal, consulta y cancelación de reservas del propio establecimiento y prueba automática que impide cancelar reservas de otro hotel.
 * [`diario-desarrollo.md`](./docs/diario-desarrollo.md): Registro cronológico del desarrollo, las decisiones tomadas y las pruebas realizadas.
 
 ---

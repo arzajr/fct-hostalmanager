@@ -2,6 +2,8 @@
 
 ## 1. Consulta desde el navegador
 
+Al abrir la portada (`/`), el navegador redirige a `/disponibilidad`, donde el visitante puede iniciar la búsqueda sin iniciar sesión.
+
 La página `/disponibilidad` permite consultar qué habitaciones del Hotel Restaurante Las Vegas se pueden reservar entre dos fechas. Para aparecer en los resultados, una habitación debe estar activa, tener libres todas las noches solicitadas y contar con exactamente una tarifa vigente para cada noche. Al abrirla por primera vez, se muestra un formulario con los campos **Entrada** y **Salida** vacíos.
 
 ![Formulario de disponibilidad con los campos Entrada y Salida vacíos](capturas/disponibilidad/disponibilidad-1.png "Página de consulta de disponibilidad")

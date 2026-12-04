@@ -22,7 +22,9 @@ La vista muestra el número **201**, las fechas de la estancia y un total de **1
 
 El huésped introduce su nombre, apellidos, correo electrónico y teléfono. Al pulsar **Confirmar reserva**, el formulario envía una petición `POST` a `/habitaciones/{habitacionId}/reservar`. La ruta `reservas.store` dirige el envío a `ReservaController::store()`.
 
-El formulario incluye el token de Laravel mediante `@csrf` y envía la entrada y la salida en dos campos ocultos. El controlador valida los datos del huésped, comprueba que la salida sea posterior a la entrada y verifica que la habitación pertenezca al establecimiento.
+El formulario incluye el token de Laravel mediante `@csrf` y envía la entrada y la salida en dos campos ocultos. Al pulsar **Confirmar reserva**, `ReservaController::store()` valida los datos del huésped y vuelve a comprobar las fechas. La entrada debe ser hoy o posterior en el momento del envío y la salida debe ser posterior a la entrada. Así se cubre también el caso de un formulario que quedó abierto hasta el día siguiente.
+
+Si la entrada enviada ya ha pasado, el formulario muestra «La fecha de entrada debe ser hoy o posterior.» debajo del precio y conserva los datos del huésped. La validación ocurre antes de iniciar la transacción. Cuando los datos son válidos, el controlador comprueba que la habitación pertenezca al establecimiento y continúa con el guardado.
 
 ### Si falla la validación
 

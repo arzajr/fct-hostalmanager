@@ -633,3 +633,9 @@ Añadí la regla `after_or_equal:today` al campo `entrada` en `DisponibilidadCon
 | Cambiar la entrada a hoy y mantener la salida de mañana. | La búsqueda aceptó las fechas y mostró el resultado de disponibilidad. |
 | Abrir en una pestaña nueva el enlace de la habitación 201 con entrada el 02/12/2026 y salida el 04/12/2026. | Volví a disponibilidad con las dos fechas en los campos y el aviso de entrada pasada. |
 | Abrir un formulario para fechas futuras, completar los datos del huésped y cambiar solo la entrada oculta al 02/12/2026 antes de confirmar. | El formulario mostró el aviso debajo del precio y conservó los datos del huésped. |
+
+## 4 de diciembre de 2026 · Acceso a la búsqueda desde la portada
+
+Cambié la ruta `/` en `routes/web.php` para que redirija a la ruta nombrada `disponibilidad`. Al abrir `http://localhost/` en el navegador, comprobé que la dirección cambiaba a `/disponibilidad` y aparecía el formulario de búsqueda con los campos Entrada y Salida.
+
+Actualicé la prueba de la portada en `tests/Feature/ExampleTest.php`. La prueba anterior esperaba un estado `200` al solicitar `/`. Ahora utiliza `assertRedirectToRoute('disponibilidad')` para comprobar la redirección y su destino. Ejecuté la prueba con `sail artisan test tests/Feature/ExampleTest.php` y pasó con dos aserciones.
