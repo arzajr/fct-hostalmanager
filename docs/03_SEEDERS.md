@@ -27,20 +27,24 @@ En la tarifa, el tipo de habitación y las dos fechas forman el criterio de bús
 
 ## 4. Ejecución con Laravel Sail
 
-Los comandos se ejecutan desde `aplicacion/`, con los contenedores en marcha y las migraciones aplicadas.
+Desde `aplicacion/`, con los contenedores en marcha y las migraciones aplicadas, ejecuta la carga completa:
 
 ```bash
 sail artisan db:seed
 ```
 
-Este comando ejecuta los seeders registrados en `DatabaseSeeder.php`. La carga conjunta comprobada incluye `EstablishmentSeeder`, `RoomTypeSeeder` y `RoomSeeder`, en ese orden.
+`DatabaseSeeder.php` ejecuta los cuatro seeders en este orden:
 
-La tarifa de 2026 se ha cargado y comprobado mediante su ejecución individual:
+1. `EstablishmentSeeder` crea o actualiza el Hotel Restaurante Las Vegas.
+2. `RoomTypeSeeder` crea o actualiza el tipo `Doble` de ese establecimiento.
+3. `RoomSeeder` crea o actualiza la habitación `201` de tipo `Doble`.
+4. `RoomRateSeeder` crea o actualiza la tarifa de 60 € por noche para ese tipo durante 2026.
+
+La carga completa ya incluye la tarifa. Si el establecimiento y el tipo `Doble` ya existen y quieres volver a cargar únicamente la tarifa, ejecuta:
 
 ```bash
 sail artisan db:seed --class=RoomRateSeeder
 ```
-
 ## 5. Comprobación de los datos
 
 Para consultar el caso de prueba, abre Tinker desde `aplicacion/`:

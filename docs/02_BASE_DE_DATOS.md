@@ -70,11 +70,13 @@ Cada fila de `room_rates` define una tarifa para un tipo de habitación. `room_t
 
 `reservations.total_price` conserva el importe acordado con el huésped. Una actualización posterior de `room_rates` no modifica el importe guardado en una reserva existente.
 
-Para la lógica de reservas se han acordado las siguientes reglas, pendientes de implementación en Laravel:
+`ReservationPriceCalculator` calcula el importe noche a noche, desde el día de entrada hasta la noche anterior a la salida. Para cada noche busca las tarifas del tipo de habitación cuya vigencia incluya esa fecha. Tanto `valid_from` como `valid_until` son inclusivos.
 
-- **Creación de una reserva pendiente.** Cada noche de la estancia debe tener un precio inequívoco. Si falta una tarifa o hay varias aplicables sin un criterio de prioridad, se rechaza la creación. El total mostrado al huésped se guarda en `total_price`.
-- **Confirmación.** Se conserva el importe acordado al crear la reserva, aunque el establecimiento haya actualizado sus tarifas desde entonces.
-- **Cambio de fechas o habitación.** Al modificar una reserva pendiente, se vuelven a comprobar la disponibilidad y las tarifas de la nueva estancia. El cambio solo se guarda cuando todas las noches tienen precio y el huésped acepta el nuevo total.
+Cada noche debe tener exactamente una tarifa aplicable. Si falta una tarifa o coinciden varias para la misma noche, el cálculo se interrumpe. En ese caso, la búsqueda omite la habitación y, si el huésped ya tenía abierto el formulario, la aplicación impide confirmar la reserva.
+
+Si la tarifa cambia durante la estancia, cada noche se cobra al precio que le corresponde. Por ejemplo, una reserva con entrada el 30 de junio y salida el 3 de julio incluye tres noches. Si el precio cambia el 1 de julio, se cobra una noche al precio anterior y dos al nuevo.
+
+Al confirmar la reserva, `ReservationService` guarda la suma en `reservations.total_price`. Ese importe se conserva aunque el establecimiento modifique sus tarifas más adelante.
 
 ## 5. Personal del establecimiento
 
@@ -86,14 +88,15 @@ Para ofrecer una habitación, su estado operativo debe ser `active` y debe estar
 
 Por ejemplo, una estancia del 10 al 12 ocupa las noches del 10 y del 11. Otra reserva puede comenzar el día 12 en la misma habitación, siempre que esté operativa y disponible para las noches de la nueva estancia.
 
-El esquema permite almacenar el estado operativo y las fechas y el estado de las reservas. Queda pendiente implementar en Laravel la comprobación de disponibilidad para evitar reservas incompatibles y aplicar la confirmación automática cuando se cumplan las condiciones.
+Las reservas realizadas desde la web se confirman automáticamente. Antes de guardar la reserva, la aplicación comprueba que la habitación está activa, que no hay reservas `pending` o `confirmed` que se solapen con la estancia y que cada noche tiene una única tarifa aplicable. Si se cumplen estas condiciones, `ReservationService::crear()` guarda la reserva con estado `confirmed` y con el precio total calculado.
+
+La columna `reservations.status` conserva `pending` como valor por defecto para las inserciones que omitan el estado. En el flujo web del MVP, el huésped recibe la confirmación al completar la reserva, sin intervención de recepción.
 
 ## 7. Decisiones y comprobaciones pendientes
 
 | Cuestión | Qué queda por resolver |
 |---|---|
-| Solapamiento de tarifas | Decidir si se rechazan dos periodos coincidentes para el mismo tipo y, si se admiten, qué tarifa tiene prioridad. |
-| Cambio de tarifa durante la estancia | Definir cómo se interpretan los extremos de cada periodo y cómo se suman las noches. Una reserva del 30 de junio al 3 de julio incluye las noches del 30, del 1 y del 2. Si la tarifa cambia el 1 de julio, corresponde calcular una noche al primer precio y dos al segundo. |
+| Alta y edición de tarifas | Queda pendiente decidir si se impedirá guardar periodos solapados para un mismo tipo de habitación. Actualmente, si dos tarifas cubren la misma noche, el cálculo de la estancia se interrumpe. |
 | Tarifa sin fecha de fin | Decidir si se permitirá `valid_until = NULL` para representar vigencia indefinida y cómo se cerrará ese periodo al entrar en vigor otra tarifa. |
 | Mantenimiento con reservas futuras | Definir cómo debe actuar recepción si una habitación que se quiere marcar en mantenimiento ya tiene reservas confirmadas y si es necesario reasignarlas antes del cambio. |
 | Fechas de la estancia | Validar las fechas en Laravel y comprobar si MariaDB dispone de `CHECK (check_out > check_in)`. Si falta, añadir la restricción mediante una migración. |
