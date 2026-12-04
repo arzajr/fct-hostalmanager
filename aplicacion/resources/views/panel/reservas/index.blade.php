@@ -29,6 +29,8 @@
                 <tr>
                     <th scope="col">Reserva</th>
                     <th scope="col">Habitación</th>
+                    <th scope="col">Huésped</th>
+                    <th scope="col">Contacto</th>
                     <th scope="col">Entrada</th>
                     <th scope="col">Salida</th>
                     <th scope="col">Estado</th>
@@ -41,6 +43,11 @@
                 <tr>
                     <td>{{ $reserva->id }}</td>
                     <td>{{ $reserva->room_number }}</td>
+                    <td>{{ $reserva->first_name }} {{ $reserva->last_name }}</td>
+                    <td>
+                        {{ $reserva->phone }}<br>
+                        {{ $reserva->email }}
+                    </td>
                     <td>{{ $reserva->check_in }}</td>
                     <td>{{ $reserva->check_out }}</td>
                     <td>{{ $reserva->status }}</td>
@@ -58,7 +65,7 @@
                 </tr>
                 @empty
                 <tr>
-                    <td colspan="7">Todavía no hay reservas en este establecimiento.</td>
+                    <td colspan="9">Todavía no hay reservas en este establecimiento.</td>
                 </tr>
                 @endforelse
             </tbody>

@@ -16,8 +16,16 @@ class ReservaController extends Controller
 
         $reservas = DB::table('reservations')
             ->join('rooms', 'rooms.id', '=', 'reservations.room_id')
+            ->join('guests', 'reservations.guest_id', '=', 'guests.id')
             ->where('rooms.establishment_id', $establecimientoId)
-            ->select('reservations.*', 'rooms.number as room_number')
+            ->select(
+                'reservations.*',
+                'rooms.number as room_number',
+                'guests.first_name',
+                'guests.last_name',
+                'guests.phone',
+                'guests.email'
+            )
             ->orderBy('reservations.check_in')
             ->orderBy('reservations.id')
             ->get();

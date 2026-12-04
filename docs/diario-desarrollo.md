@@ -639,3 +639,16 @@ Añadí la regla `after_or_equal:today` al campo `entrada` en `DisponibilidadCon
 Cambié la ruta `/` en `routes/web.php` para que redirija a la ruta nombrada `disponibilidad`. Al abrir `http://localhost/` en el navegador, comprobé que la dirección cambiaba a `/disponibilidad` y aparecía el formulario de búsqueda con los campos Entrada y Salida.
 
 Actualicé la prueba de la portada en `tests/Feature/ExampleTest.php`. La prueba anterior esperaba un estado `200` al solicitar `/`. Ahora utiliza `assertRedirectToRoute('disponibilidad')` para comprobar la redirección y su destino. Ejecuté la prueba con `sail artisan test tests/Feature/ExampleTest.php` y pasó con dos aserciones.
+
+## Datos del huésped en el panel de recepción
+
+Amplié la consulta del método `index()` de `Panel\ReservaController` para enlazar `reservations.guest_id` con `guests.id` y recuperar el nombre, los apellidos, el teléfono y el correo de la persona que hizo cada reserva. Mantuve el filtro por `rooms.establishment_id` para que cada cuenta de recepción siga viendo únicamente las reservas de su establecimiento.
+
+En `panel/reservas/index.blade.php` añadí las columnas «Huésped» y «Contacto» entre «Habitación» y «Entrada». La primera muestra el nombre completo y la segunda presenta el teléfono y el correo en dos líneas. Como la tabla pasó de siete a nueve columnas, cambié el `colspan` del mensaje de listado vacío a `9`.
+
+### Pruebas desde el navegador
+
+| Prueba | Resultado observado |
+|---|---|
+| Abrí `/panel/reservas` con la cuenta de recepción del Hotel Restaurante Las Vegas. | Cada reserva mostraba el nombre completo del huésped, su teléfono y su correo en las columnas correspondientes. |
+| Accedí con la cuenta de recepción del Hostal de prueba, que no tenía reservas. | La tabla mostró «Todavía no hay reservas en este establecimiento.» en una fila que ocupaba las nueve columnas. No aparecieron datos de huéspedes de Las Vegas. |

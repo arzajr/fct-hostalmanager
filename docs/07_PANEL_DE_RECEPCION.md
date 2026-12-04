@@ -2,6 +2,17 @@
 
 El personal accede al panel desde `/login`. En `/panel/reservas` puede consultar las reservas de su establecimiento y cancelar las que estén pendientes o confirmadas.
 
+## Datos del huésped en el listado
+
+En `/panel/reservas`, recepción puede identificar a la persona que hizo cada reserva y consultar sus datos de contacto en la misma fila. Después del número de habitación aparecen estas dos columnas:
+
+| Columna | Información que muestra |
+|---|---|
+| Huésped | Nombre y apellidos de la persona que hizo la reserva. |
+| Contacto | Teléfono y correo electrónico del huésped, uno por línea. |
+
+Cada cuenta de recepción ve las reservas de su establecimiento. Si el establecimiento no tiene reservas, la tabla muestra el mensaje «Todavía no hay reservas en este establecimiento.».
+
 ## Pruebas desde el navegador
 
 | Prueba | Resultado observado |
