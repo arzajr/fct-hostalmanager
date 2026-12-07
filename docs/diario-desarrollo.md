@@ -660,3 +660,11 @@ Desde Tinker consulté la definición de `reservations` con `SHOW CREATE TABLE`.
 Creé la migración `2026_12_07_181713_add_check_out_after_check_in_to_reservations_table`. En `up()` añadí la restricción `chk_reservations_dates` con la condición `CHECK (check_out > check_in)`. En `down()` indiqué cómo retirarla. Revisé el SQL con `sail artisan migrate --pretend` y apliqué la migración con `sail artisan migrate`.
 
 Para comprobar la restricción directamente en MariaDB, abrí una transacción desde Tinker e intenté asignar a `check_out` el valor de `check_in` en la reserva `4`. MariaDB rechazó la actualización con el error `4025` e identificó `chk_reservations_dates` como la restricción incumplida. La reserva conservó sus fechas originales.
+
+## Datos de contacto por reserva
+
+Al revisar el flujo de reserva, comprobé que el formulario web crea una ficha en `guests` por cada reserva, aunque se repita el correo. En el diseño inicial había previsto reutilizar la ficha cuando volviera la misma persona.
+
+Decidí mantener el comportamiento actual para el MVP. Dos personas pueden compartir un correo y un huésped puede facilitar un teléfono distinto en su siguiente estancia. Con una ficha por reserva, recepción puede consultar los datos que se indicaron para cada estancia.
+
+Actualicé el apartado «Huéspedes y reservas» de `02_BASE_DE_DATOS.md` para recoger esta decisión. El código y el esquema ya permiten este comportamiento.

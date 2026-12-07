@@ -39,7 +39,7 @@ Esta validación está pendiente de implementación. Para extender la garantía 
 
 ## 3. Huéspedes y reservas
 
-Cada fila de `guests` representa la ficha de un huésped. El nombre, los apellidos, el correo electrónico y el teléfono son obligatorios. El teléfono se almacena como texto de hasta 30 caracteres para conservar prefijos y ceros iniciales.
+En el MVP, cada reserva web crea una ficha en `guests` con el nombre, los apellidos, el correo y el teléfono facilitados para esa estancia. `reservations.guest_id` enlaza la reserva con esa ficha. Si una persona vuelve a reservar, se crea otra ficha, aunque utilice el mismo correo. Así, cada reserva conserva los datos de contacto indicados al realizarla.
 
 Cada fila de `reservations` vincula a un huésped con una habitación durante una estancia. Ambas tablas incluyen un identificador y marcas de creación y actualización.
 
@@ -99,3 +99,4 @@ La columna `reservations.status` conserva `pending` como valor por defecto para 
 | Alta y edición de tarifas | Queda pendiente decidir si se impedirá guardar periodos solapados para un mismo tipo de habitación. Actualmente, si dos tarifas cubren la misma noche, el cálculo de la estancia se interrumpe. |
 | Tarifa sin fecha de fin | Decidir si se permitirá `valid_until = NULL` para representar vigencia indefinida y cómo se cerrará ese periodo al entrar en vigor otra tarifa. |
 | Mantenimiento con reservas futuras | Definir cómo debe actuar recepción si una habitación que se quiere marcar en mantenimiento ya tiene reservas confirmadas y si es necesario reasignarlas antes del cambio. |
+
