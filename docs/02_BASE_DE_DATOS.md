@@ -47,7 +47,7 @@ Cada fila de `reservations` vincula a un huésped con una habitación durante un
 |---|---|
 | Huésped | `guest_id` referencia a `guests.id`. Si el huésped regresa, la nueva reserva puede utilizar la misma ficha. |
 | Habitación | `room_id` referencia a `rooms.id`. Una habitación puede aparecer en varias reservas a lo largo del tiempo. |
-| Fechas | `check_in` indica el día de llegada y `check_out` el de salida. La regla de negocio exige al menos una noche. La última noche ocupada es la anterior a `check_out`. Queda pendiente comprobar si MariaDB exige también que `check_out` sea posterior a `check_in`. |
+| Fechas | `check_in` indica el día de llegada y `check_out` el de salida. La restricción `chk_reservations_dates` de MariaDB exige `check_out > check_in` al crear o actualizar una reserva. La estancia mínima es de una noche y la última noche ocupada es la anterior a `check_out`. |
 | Importe total | `total_price` guarda el precio acordado para la estancia como `DECIMAL(10, 2)`. |
 | Estado | `status` admite `pending` (pendiente), `confirmed` (confirmada) y `cancelled` (cancelada). Su valor por defecto es `pending`. |
 
@@ -99,4 +99,3 @@ La columna `reservations.status` conserva `pending` como valor por defecto para 
 | Alta y edición de tarifas | Queda pendiente decidir si se impedirá guardar periodos solapados para un mismo tipo de habitación. Actualmente, si dos tarifas cubren la misma noche, el cálculo de la estancia se interrumpe. |
 | Tarifa sin fecha de fin | Decidir si se permitirá `valid_until = NULL` para representar vigencia indefinida y cómo se cerrará ese periodo al entrar en vigor otra tarifa. |
 | Mantenimiento con reservas futuras | Definir cómo debe actuar recepción si una habitación que se quiere marcar en mantenimiento ya tiene reservas confirmadas y si es necesario reasignarlas antes del cambio. |
-| Fechas de la estancia | Validar las fechas en Laravel y comprobar si MariaDB dispone de `CHECK (check_out > check_in)`. Si falta, añadir la restricción mediante una migración. |

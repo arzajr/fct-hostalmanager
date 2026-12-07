@@ -652,3 +652,11 @@ En `panel/reservas/index.blade.php` añadí las columnas «Huésped» y «Contac
 |---|---|
 | Abrí `/panel/reservas` con la cuenta de recepción del Hotel Restaurante Las Vegas. | Cada reserva mostraba el nombre completo del huésped, su teléfono y su correo en las columnas correspondientes. |
 | Accedí con la cuenta de recepción del Hostal de prueba, que no tenía reservas. | La tabla mostró «Todavía no hay reservas en este establecimiento.» en una fila que ocupaba las nueve columnas. No aparecieron datos de huéspedes de Las Vegas. |
+
+## 7 de diciembre de 2026 · Restricción de fechas en las reservas
+
+Desde Tinker consulté la definición de `reservations` con `SHOW CREATE TABLE`. Las columnas `check_in` y `check_out` eran obligatorias, pero faltaba una restricción que exigiera una salida posterior a la entrada. Antes de modificar la tabla, conté las reservas con `check_out <= check_in`. El resultado fue `0`, así que todas las reservas existentes cumplían la regla.
+
+Creé la migración `2026_12_07_181713_add_check_out_after_check_in_to_reservations_table`. En `up()` añadí la restricción `chk_reservations_dates` con la condición `CHECK (check_out > check_in)`. En `down()` indiqué cómo retirarla. Revisé el SQL con `sail artisan migrate --pretend` y apliqué la migración con `sail artisan migrate`.
+
+Para comprobar la restricción directamente en MariaDB, abrí una transacción desde Tinker e intenté asignar a `check_out` el valor de `check_in` en la reserva `4`. MariaDB rechazó la actualización con el error `4025` e identificó `chk_reservations_dates` como la restricción incumplida. La reserva conservó sus fechas originales.
