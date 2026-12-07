@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Services\ReservationPriceCalculator;
 use App\Services\ReservationService;
+use App\Services\RoomAvailabilityService;
 use DateTimeImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -11,8 +12,12 @@ use Illuminate\Support\Facades\Validator;
 
 class ReservaController extends Controller
 {
-    public function create(Request $request, int $habitacionId, ReservationPriceCalculator $calculador)
-    {
+    public function create(
+        Request $request,
+        int $habitacionId,
+        ReservationPriceCalculator $calculador,
+        RoomAvailabilityService $disponibilidad
+    ) {
         $validador = Validator::make($request->only(['entrada', 'salida']), [
             'entrada' => ['required', 'date_format:Y-m-d', 'after_or_equal:today'],
             'salida' => ['required', 'date_format:Y-m-d', 'after:entrada'],
@@ -40,6 +45,12 @@ class ReservaController extends Controller
             ->where('rooms.id', $habitacionId)
             ->select('rooms.id', 'rooms.number', 'rooms.room_type_id')
             ->firstOrFail();
+
+        if (! $disponibilidad->estaDisponible($habitacionId, $fechas['entrada'], $fechas['salida'])) {
+            return redirect()
+                ->route('disponibilidad', $fechas)
+                ->with('aviso', 'La habitación ya no está disponible para esas fechas.');
+        }
 
         try {
             $total = $calculador->calculate(

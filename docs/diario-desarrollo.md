@@ -668,3 +668,13 @@ Al revisar el flujo de reserva, comprobé que el formulario web crea una ficha e
 Decidí mantener el comportamiento actual para el MVP. Dos personas pueden compartir un correo y un huésped puede facilitar un teléfono distinto en su siguiente estancia. Con una ficha por reserva, recepción puede consultar los datos que se indicaron para cada estancia.
 
 Actualicé el apartado «Huéspedes y reservas» de `02_BASE_DE_DATOS.md` para recoger esta decisión. El código y el esquema ya permiten este comportamiento.
+
+## Comprobación de disponibilidad al abrir un enlace de reserva
+
+Reproduje el fallo con la reserva `4`, confirmada para la habitación `201` del Hotel Restaurante Las Vegas del 15 al 17 de diciembre. Al abrir el enlace directo para esas mismas fechas, el navegador mostraba el formulario y pedía los datos del huésped aunque la habitación ya estaba ocupada.
+
+En `ReservaController::create()` añadí una llamada a `RoomAvailabilityService::estaDisponible()` después de validar las fechas y localizar la habitación, antes de calcular el precio. Reutilicé así la regla de disponibilidad que ya tenía el proyecto.
+
+Repetí la prueba con el mismo enlace. Esta vez volví a la búsqueda con la entrada y la salida originales y el aviso «La habitación ya no está disponible para esas fechas.». También probé la habitación del 22 al 24 de diciembre, cuando estaba libre. El formulario se abrió y mostró un total de 120,00 € por las dos noches.
+
+Añadí `AccesoReservaHabitacionOcupadaTest`, que crea una reserva confirmada con entrada al día siguiente de la ejecución y comprueba la redirección con las mismas fechas y el aviso de disponibilidad. La suite completa pasó con 5 pruebas y 11 comprobaciones. Actualicé el apartado 1 de `06_RESERVA_DESDE_NAVEGADOR.md` para recoger el nuevo comportamiento.

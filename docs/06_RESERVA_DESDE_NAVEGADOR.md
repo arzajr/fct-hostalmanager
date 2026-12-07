@@ -10,13 +10,22 @@ Desde la [consulta de disponibilidad](05_CONSULTA_DE_DISPONIBILIDAD.md), el enla
 
 El `1` de la ruta es el ID interno de la habitación. Antes de calcular el precio, `ReservaController::create()` comprueba que la entrada sea hoy o posterior y que la salida sea posterior a la entrada. Si se abre un enlace guardado cuya entrada ya ha pasado, el navegador vuelve a disponibilidad. El formulario de búsqueda conserva ambas fechas y muestra «La fecha de entrada debe ser hoy o posterior.».
 
-Si las fechas son válidas, el controlador busca la habitación en el Hotel Restaurante Las Vegas y utiliza su tipo para calcular el precio con `ReservationPriceCalculator::calculate()`.
+Si las fechas son válidas, `ReservaController::create()` busca la habitación en el Hotel Restaurante Las Vegas y comprueba su disponibilidad con `RoomAvailabilityService::estaDisponible()`. Esta comprobación también se realiza al abrir un enlace guardado. Si la habitación ya está ocupada para esas fechas, el navegador vuelve a la búsqueda con la misma entrada y salida y muestra «La habitación ya no está disponible para esas fechas.».
 
-El precio se calcula también cuando se accede al formulario mediante un enlace directo. Si alguna noche carece de tarifa o tiene varias tarifas vigentes, `create()` captura la `DomainException` y redirige a la consulta de disponibilidad con las fechas solicitadas. La página muestra el aviso «No se puede calcular el precio de esta habitación para las fechas seleccionadas.».
+Si la habitación está disponible, el controlador calcula el precio de la estancia con `ReservationPriceCalculator::calculate()`. Si alguna noche carece de tarifa o tiene varias tarifas vigentes, `create()` captura la `DomainException` y vuelve a la búsqueda con las fechas solicitadas y el aviso «No se puede calcular el precio de esta habitación para las fechas seleccionadas.».
 
 La vista muestra el número **201**, las fechas de la estancia y un total de **120,00 €** por dos noches a 60 €. El enlace **Volver a la búsqueda** permite regresar a la consulta con las mismas fechas.
 
 ![Formulario de la habitación 201 con las fechas del 17 al 19 de diciembre, el precio de 120,00 € y los campos del huésped](capturas/reservas/reservas-1.png "Habitación, fechas, precio y datos del huésped")
+
+
+### Apertura del enlace de reserva
+
+Al abrir el enlace de reserva, `ReservaController::create()` valida las fechas, localiza la habitación en el establecimiento y consulta su disponibilidad mediante `RoomAvailabilityService::estaDisponible()`.
+
+Si la habitación está ocupada, el sistema vuelve a la búsqueda con las mismas fechas y muestra el aviso «La habitación ya no está disponible para esas fechas.». Si está disponible, calcula el precio y, cuando hay tarifa para toda la estancia, muestra el formulario con el total.
+
+Al confirmar la reserva se comprueba de nuevo la disponibilidad, ya que otra persona podría haber reservado la habitación mientras el huésped rellenaba el formulario.
 
 ## 2. Datos del huésped y confirmación
 
