@@ -678,3 +678,22 @@ En `ReservaController::create()` añadí una llamada a `RoomAvailabilityService:
 Repetí la prueba con el mismo enlace. Esta vez volví a la búsqueda con la entrada y la salida originales y el aviso «La habitación ya no está disponible para esas fechas.». También probé la habitación del 22 al 24 de diciembre, cuando estaba libre. El formulario se abrió y mostró un total de 120,00 € por las dos noches.
 
 Añadí `AccesoReservaHabitacionOcupadaTest`, que crea una reserva confirmada con entrada al día siguiente de la ejecución y comprueba la redirección con las mismas fechas y el aviso de disponibilidad. La suite completa pasó con 5 pruebas y 11 comprobaciones. Actualicé el apartado 1 de `06_RESERVA_DESDE_NAVEGADOR.md` para recoger el nuevo comportamiento.
+
+## 8 de diciembre de 2026 · Consulta de habitaciones desde el panel de recepción
+
+Añadí un listado para que recepción pueda consultar el número, el tipo y el estado de las habitaciones de su establecimiento. Hasta este momento, el panel permitía consultar y cancelar reservas. Para ver una habitación, el personal dependía de que apareciera asociada a alguna reserva.
+
+Creé `Panel\HabitacionController` y definí el método `index()`. La consulta parte de `rooms` y enlaza `rooms.room_type_id` con `room_types.id` para recuperar el nombre del tipo. Tomé el `establishment_id` del usuario que ha iniciado sesión, lo utilicé para filtrar las habitaciones y ordené el resultado por número.
+
+Registré `GET /panel/habitaciones` con el nombre `panel.habitaciones.index`. Con `sail artisan route:list --path=panel/habitaciones -v` comprobé que la ruta apunta a `HabitacionController@index` y tiene aplicado el middleware `auth`.
+
+Creé la vista `panel/habitaciones/index.blade.php` con las columnas «Número», «Tipo» y «Estado». Utilicé `@forelse` para mostrar una fila por habitación y presentar un mensaje cuando el establecimiento no tiene habitaciones registradas. Añadí enlaces entre los listados de reservas y habitaciones y coloqué el botón «Cerrar sesión» también en la nueva pantalla.
+
+### Comprobaciones desde el navegador
+
+| Prueba | Resultado observado |
+|---|---|
+| Abrí el listado con la cuenta de recepción del Hotel Restaurante Las Vegas. | Apareció la habitación `201`, de tipo «Doble» y en estado «Activa». |
+| Abrí el mismo listado con la cuenta del Hostal de prueba. | Apareció «Todavía no hay habitaciones en este establecimiento.». La habitación `201` de Las Vegas quedó fuera del listado. |
+| Desde habitaciones pulsé «Ver reservas» y después «Ver habitaciones». | Volví al listado del mismo establecimiento sin escribir las direcciones a mano. |
+| Pulsé «Cerrar sesión» desde habitaciones y volví a abrir `/panel/habitaciones`. | Laravel me redirigió al inicio de sesión. |

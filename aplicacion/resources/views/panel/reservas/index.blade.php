@@ -10,6 +10,7 @@
 <body>
     <main>
         <h1>Reservas del establecimiento</h1>
+        <a href="{{ route('panel.habitaciones.index') }}">Ver habitaciones</a>
 
         <form method="POST" action="{{ route('logout') }}">
             @csrf

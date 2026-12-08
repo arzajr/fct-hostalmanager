@@ -4,6 +4,7 @@ use App\Http\Controllers\DisponibilidadController;
 use App\Http\Controllers\LoginController;
 use App\Http\Controllers\Panel\ReservaController as PanelReservaController;
 use App\Http\Controllers\ReservaController;
+use App\Http\Controllers\Panel\HabitacionController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
@@ -37,3 +38,7 @@ Route::patch('/panel/reservas/{reservaId}/cancelar', [PanelReservaController::cl
     ->middleware('auth')
     ->whereNumber('reservaId')
     ->name('panel.reservas.cancelar');
+
+Route::get('/panel/habitaciones', [HabitacionController::class, 'index'])
+    ->middleware('auth')
+    ->name('panel.habitaciones.index');

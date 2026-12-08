@@ -13,6 +13,22 @@ En `/panel/reservas`, recepción puede identificar a la persona que hizo cada re
 
 Cada cuenta de recepción ve las reservas de su establecimiento. Si el establecimiento no tiene reservas, la tabla muestra el mensaje «Todavía no hay reservas en este establecimiento.».
 
+## Consulta de habitaciones del establecimiento
+
+Desde el listado de reservas, el enlace **Ver habitaciones** abre `/panel/habitaciones`. La pantalla requiere una sesión iniciada y muestra las habitaciones del establecimiento al que pertenece la cuenta de recepción, ordenadas por número.
+
+| Columna | Información mostrada |
+|---|---|
+| Número | Número que identifica la habitación dentro del establecimiento, por ejemplo `201`. |
+| Tipo | Nombre del tipo asignado a la habitación, por ejemplo «Doble». |
+| Estado | Estado operativo de la habitación. `active` se muestra como «Activa» y `maintenance` como «En mantenimiento». |
+
+El estado describe la condición operativa de la habitación. Una habitación activa puede tener reservas para determinadas fechas. La disponibilidad para una estancia concreta se comprueba en la [consulta de disponibilidad](05_CONSULTA_DE_DISPONIBILIDAD.md).
+
+La ruta `panel.habitaciones.index` está protegida por `auth`. El método `index()` de `Panel\HabitacionController` obtiene el establecimiento de la cuenta autenticada y filtra la consulta por `rooms.establishment_id`. Si el establecimiento no tiene habitaciones registradas, la vista muestra «Todavía no hay habitaciones en este establecimiento.».
+
+Desde esta pantalla, **Ver reservas** devuelve al listado de reservas y **Cerrar sesión** permite salir del panel.
+
 ## Pruebas desde el navegador
 
 | Prueba | Resultado observado |
