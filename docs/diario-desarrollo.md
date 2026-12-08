@@ -718,3 +718,11 @@ En la vista añadí la columna «Acciones». Cada fila muestra «Poner en manten
 | Revisé en el panel las reservas `4` y `8` después de ambos cambios de estado. | Las dos conservaron el estado `confirmed`. |
 
 Elegí el mismo intervalo para ambas búsquedas porque tenía tarifa y ninguna reserva coincidía con esas fechas. Así pude comprobar el efecto del cambio de estado de la habitación sobre la disponibilidad.
+
+### Prueba automática del cambio de estado entre establecimientos
+
+Añadí `CambioEstadoHabitacionTest` para comprobar que una cuenta de recepción solo puede cambiar el estado de las habitaciones de su establecimiento. En la base de datos de pruebas creé dos hostales, una cuenta de recepción del Hostal A y una habitación activa del Hostal B.
+
+Con la cuenta del Hostal A envié una petición `PATCH` para poner en mantenimiento la habitación del Hostal B. Comprobé que Laravel respondió con `404` y que la habitación conservó el estado `active` en la base de datos.
+
+La prueba individual pasó con dos aserciones. Después ejecuté la suite completa con `sail artisan test` y todas las pruebas pasaron.

@@ -68,3 +68,5 @@ sail artisan test tests/Feature/CancelacionReservaTest.php
 ```
 
 Resultado obtenido: prueba superada con 4 comprobaciones.
+
+El cambio de estado de las habitaciones está cubierto por `tests/Feature/CambioEstadoHabitacionTest.php`. La prueba verifica que, si una cuenta de recepción solicita poner en mantenimiento una habitación de otro establecimiento, la aplicación responde con `404` y la habitación conserva su estado original.
