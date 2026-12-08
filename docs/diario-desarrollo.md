@@ -726,3 +726,11 @@ Añadí `CambioEstadoHabitacionTest` para comprobar que una cuenta de recepción
 Con la cuenta del Hostal A envié una petición `PATCH` para poner en mantenimiento la habitación del Hostal B. Comprobé que Laravel respondió con `404` y que la habitación conservó el estado `active` en la base de datos.
 
 La prueba individual pasó con dos aserciones. Después ejecuté la suite completa con `sail artisan test` y todas las pruebas pasaron.
+
+### Prueba automática de confirmación de una reserva de dos noches
+
+Añadí `ReservaDesdeNavegadorTest` para comprobar que el precio calculado al abrir el formulario coincide con el importe guardado al confirmar la reserva. Preparé una habitación doble activa y una tarifa de 60,00 € por noche. Fijé la entrada en el día siguiente a la ejecución y la salida dos días después. La tarifa cubre las noches de la estancia hasta la víspera de la salida.
+
+La prueba abrió el formulario y comprobó que la vista recibió un total de 120,00 €. Después envió los datos del huésped y verificó que Laravel creó su ficha y guardó una reserva asociada a esa persona y a la habitación elegida, con las fechas solicitadas, el estado `confirmed` y el mismo importe. También comprobó la redirección a la búsqueda y que el mensaje de confirmación incluía el número de la reserva guardada.
+
+La prueba individual pasó con 9 comprobaciones. Después ejecuté la suite completa con `sail artisan test` y todas las pruebas pasaron.

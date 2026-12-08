@@ -78,3 +78,19 @@ Se utilizó la habitación **201** con entrada el **30/12/2026** y salida el **0
 | Abrir el formulario para el 22–24 de diciembre, cambiar en el inspector los campos ocultos `entrada` y `salida` a `2026-12-30` y `2027-01-02`, completar los datos del huésped y pulsar **Confirmar reserva**. | La aplicación volvió a disponibilidad con las fechas enviadas y mostró el mismo aviso. |
 
 Después del envío, se hicieron dos consultas en Tinker. La primera devolvió **cero huéspedes** con el correo utilizado en la prueba. La segunda devolvió **cero reservas** para la habitación 201 del Hotel Restaurante Las Vegas con esa entrada y esa salida.
+
+## Prueba automática de confirmación de reserva
+
+La prueba `tests/Feature/ReservaDesdeNavegadorTest.php` reproduce las dos peticiones del formulario con una habitación libre y una tarifa de 60,00 € por noche. Utiliza la base de datos de pruebas y calcula las fechas en cada ejecución.
+
+| Petición | Comportamiento que se comprueba |
+|---|---|
+| `GET /habitaciones/{habitacionId}/reservar` | El formulario se abre y la vista recibe un total de 120,00 € para dos noches. |
+| `POST /habitaciones/{habitacionId}/reservar` | Se guardan los datos del huésped y una reserva vinculada a su ficha y a la habitación elegida, con la entrada y la salida solicitadas, el estado `confirmed` y un `total_price` de 120,00 €. |
+| Respuesta al envío | Laravel redirige a la consulta de disponibilidad y el mensaje de confirmación incluye el identificador de la reserva guardada. |
+
+Para ejecutar únicamente esta prueba desde `aplicacion/`:
+
+```bash
+./vendor/bin/sail artisan test tests/Feature/ReservaDesdeNavegadorTest.php
+```
