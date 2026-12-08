@@ -746,3 +746,13 @@ Organicé las fechas en una columna para móvil y en dos columnas a partir de 76
 Durante la maquetación detecté que el fondo de la página seguía apareciendo blanco. Consulté el estilo calculado en el navegador y comprobé que el fondo de `<main>` era transparente. Al revisar el CSS encontré que la regla había quedado dentro de `.btn-primary` por la posición de una llave. Corregí el bloque y, en la versión final, apliqué el fondo a la página completa para que también cubriera los márgenes en escritorio.
 
 Comprobé la distribución a 320 y 390 px y revisé la adaptación a 1024 px. Verifiqué que las fechas se conservaban al buscar y que el enlace «Reservar» abría el formulario de la habitación elegida con la entrada y la salida correspondientes.
+
+## Maquetación del formulario de reserva
+
+Maqueté la pantalla que se abre al pulsar «Reservar» desde la consulta de disponibilidad. Tomé como referencia la maqueta móvil «Tus datos» y reutilicé Bootstrap y la hoja de estilos compartida de HostalManager. Organicé la vista en tres partes: datos del huésped, resumen de la estancia y confirmación.
+
+Al revisar la tarjeta de la habitación 201, observé que las fechas en formato `2026-12-24` resultaban menos naturales de leer. Cambié su presentación a `24/12/2026`, igual que en los resultados de disponibilidad. El formulario sigue enviando las fechas en formato `Y-m-d` para su validación en Laravel.
+
+También ajusté el enlace «Volver a la búsqueda», que visualmente quedaba desconectado del botón de confirmación. Apliqué el estilo secundario de la guía, con fondo blanco, borde y texto en Azul Hostal. Comprobé en el navegador que ambas acciones se distinguen y que el resumen muestra las fechas en formato día/mes/año.
+
+Quedo comprobada también la validación del correo electrónico. Desactivé temporalmente la validación del navegador y envié el formulario con `correo-sin-arroba`. Laravel devolvió el formulario con el campo marcado en rojo y el mensaje de error debajo. También ejecuté `ReservaDesdeNavegadorTest` y pasó la prueba de confirmación de una reserva de dos noches.

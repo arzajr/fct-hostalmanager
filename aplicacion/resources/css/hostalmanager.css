@@ -20,3 +20,21 @@
 
     min-height: 44px;
 }
+
+.btn-volver {
+    --bs-btn-color: #1E3A5F;
+    --bs-btn-bg: #FFFFFF;
+    --bs-btn-border-color: #1E3A5F;
+    --bs-btn-hover-color: #1E3A5F;
+    --bs-btn-hover-bg: #F8F9FA;
+    --bs-btn-hover-border-color: #1E3A5F;
+    --bs-btn-active-color: #FFFFFF;
+    --bs-btn-active-bg: #1E3A5F;
+    --bs-btn-active-border-color: #1E3A5F;
+    --bs-btn-focus-shadow-rgb: 30, 58, 95;
+
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}

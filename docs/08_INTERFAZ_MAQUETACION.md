@@ -32,3 +32,24 @@ El fondo gris claro (`#F8F9FA`) distingue la zona de consulta de la cabecera y l
 Los errores de validación se muestran junto al formulario en un aviso rojo sin viñetas. Una búsqueda válida sin habitaciones disponibles muestra un mensaje neutro que invita a cambiar las fechas. La confirmación de reserva se presenta en verde y los avisos de reserva, en ámbar.
 
 El funcionamiento de la búsqueda se detalla en [Consulta de disponibilidad de habitaciones](05_CONSULTA_DE_DISPONIBILIDAD.md).
+
+## 3. Formulario de reserva
+
+**Vista:** `aplicacion/resources/views/reservas/create.blade.php`
+
+El huésped accede desde el botón «Reservar» de una habitación disponible. La pantalla «Tus datos» mantiene la cabecera del establecimiento y reúne el formulario y el resumen de la estancia en una sola página.
+
+### Datos del huésped
+
+Nombre, apellidos, correo electrónico y teléfono se presentan en una columna en móvil. A partir de 768 px se distribuyen en dos columnas, con nombre y apellidos en la primera fila y los datos de contacto en la segunda.
+
+Cada campo tiene una etiqueta visible. Si Laravel detecta un error, la vista recupera los valores introducidos y muestra el mensaje junto al campo correspondiente. Si el error afecta a las fechas, un aviso incluye un enlace para corregirlas en la búsqueda.
+
+### Resumen y acciones
+
+Antes de confirmar, una tarjeta blanca muestra el número de habitación, las fechas de entrada y salida en formato `dd/mm/aaaa` y el precio total en euros. Las etiquetas se alinean a la izquierda y los valores a la derecha para facilitar la lectura en móvil.
+
+- **Confirmar reserva** es la acción principal. El botón tiene fondo Azul Hostal y envía el formulario.
+- **Volver a la búsqueda** es la acción secundaria. El enlace tiene fondo blanco y borde azul, y recupera la consulta con las fechas seleccionadas.
+
+El funcionamiento del envío y la confirmación se explica en [Reserva de una habitación desde el navegador](06_RESERVA_DESDE_NAVEGADOR.md).
