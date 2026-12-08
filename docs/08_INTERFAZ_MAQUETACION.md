@@ -53,3 +53,12 @@ Antes de confirmar, una tarjeta blanca muestra el número de habitación, las fe
 - **Volver a la búsqueda** es la acción secundaria. El enlace tiene fondo blanco y borde azul, y recupera la consulta con las fechas seleccionadas.
 
 El funcionamiento del envío y la confirmación se explica en [Reserva de una habitación desde el navegador](06_RESERVA_DESDE_NAVEGADOR.md).
+
+## 4. Acceso de recepción
+
+**Ruta:** `/login`  
+**Vista:** `aplicacion/resources/views/auth/login.blade.php`
+
+La cabecera identifica la aplicación como HostalManager. Debajo, una tarjeta con el título «Acceso de recepción» reúne los campos de correo electrónico y contraseña y el botón «Iniciar sesión». En móvil aprovecha el ancho disponible y, en pantallas mayores, se centra y reduce su anchura. Los campos permanecen en una columna.
+
+Cuando falla el acceso, el formulario muestra el mensaje en un aviso rojo sin viñetas. Conserva el correo introducido y deja vacía la contraseña. Tras identificarse correctamente, el personal accede al panel de reservas de su establecimiento.

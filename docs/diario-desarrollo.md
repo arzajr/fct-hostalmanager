@@ -756,3 +756,9 @@ Al revisar la tarjeta de la habitación 201, observé que las fechas en formato 
 También ajusté el enlace «Volver a la búsqueda», que visualmente quedaba desconectado del botón de confirmación. Apliqué el estilo secundario de la guía, con fondo blanco, borde y texto en Azul Hostal. Comprobé en el navegador que ambas acciones se distinguen y que el resumen muestra las fechas en formato día/mes/año.
 
 Quedo comprobada también la validación del correo electrónico. Desactivé temporalmente la validación del navegador y envié el formulario con `correo-sin-arroba`. Laravel devolvió el formulario con el campo marcado en rojo y el mensaje de error debajo. También ejecuté `ReservaDesdeNavegadorTest` y pasó la prueba de confirmación de una reserva de dos noches.
+
+### Maquetación y comprobación del acceso de recepción
+
+Adapté la vista de acceso de recepción a móvil con Bootstrap. Agrupé el correo electrónico, la contraseña y el botón «Iniciar sesión» en una tarjeta. Reutilicé el botón Azul Hostal de la hoja de estilos compartida. En pantallas grandes, la tarjeta queda centrada y conserva los campos en vertical.
+
+Probé el formulario a 390 px con una contraseña incorrecta. El aviso apareció encima de los campos, el correo se conservó y la contraseña quedó vacía. Después accedí con una cuenta válida y comprobé la redirección a `/panel/reservas`.
