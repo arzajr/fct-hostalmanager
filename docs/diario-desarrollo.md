@@ -734,3 +734,15 @@ Añadí `ReservaDesdeNavegadorTest` para comprobar que el precio calculado al ab
 La prueba abrió el formulario y comprobó que la vista recibió un total de 120,00 €. Después envió los datos del huésped y verificó que Laravel creó su ficha y guardó una reserva asociada a esa persona y a la habitación elegida, con las fechas solicitadas, el estado `confirmed` y el mismo importe. También comprobó la redirección a la búsqueda y que el mensaje de confirmación incluía el número de la reserva guardada.
 
 La prueba individual pasó con 9 comprobaciones. Después ejecuté la suite completa con `sail artisan test` y todas las pruebas pasaron.
+
+## 9 de diciembre de 2026 · Maquetación de la consulta de disponibilidad
+
+Maqueté `/disponibilidad` tomando como referencia la guía de estilos de HostalManager y las pantallas móviles de búsqueda y resultados. Reuní ambas en una sola vista para que el huésped pueda elegir las fechas, consultar las habitaciones y pasar a la reserva desde el teléfono.
+
+Instalé Bootstrap 5.3.9 mediante npm y creé `resources/css/hostalmanager.css`. Registré la hoja en Vite, la compilé con `sail npm run build` y comprobé en el navegador que la vista Blade la cargaba. Trasladé a esa hoja el Azul Hostal de los botones para poder reutilizarlo en las siguientes vistas.
+
+Organicé las fechas en una columna para móvil y en dos columnas a partir de 768 px. Presenté cada habitación en una tarjeta con el enlace «Reservar» y añadí las fechas consultadas sobre los resultados. También diferencié los errores de validación, las búsquedas sin habitaciones y los mensajes de reserva.
+
+Durante la maquetación detecté que el fondo de la página seguía apareciendo blanco. Consulté el estilo calculado en el navegador y comprobé que el fondo de `<main>` era transparente. Al revisar el CSS encontré que la regla había quedado dentro de `.btn-primary` por la posición de una llave. Corregí el bloque y, en la versión final, apliqué el fondo a la página completa para que también cubriera los márgenes en escritorio.
+
+Comprobé la distribución a 320 y 390 px y revisé la adaptación a 1024 px. Verifiqué que las fechas se conservaban al buscar y que el enlace «Reservar» abría el formulario de la habitación elegida con la entrada y la salida correspondientes.

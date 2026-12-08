@@ -1,0 +1,22 @@
+@import 'bootstrap/dist/css/bootstrap.min.css';
+
+.pagina-disponibilidad {
+    background-color: #F8F9FA;
+    color: #1F2937;
+}
+
+.form-control[type="date"] {
+    min-height: 44px;
+}
+
+.btn-primary {
+    --bs-btn-bg: #1E3A5F;
+    --bs-btn-border-color: #1E3A5F;
+    --bs-btn-hover-bg: #17304E;
+    --bs-btn-hover-border-color: #17304E;
+    --bs-btn-active-bg: #12263E;
+    --bs-btn-active-border-color: #12263E;
+    --bs-btn-focus-shadow-rgb: 30, 58, 95;
+
+    min-height: 44px;
+}
