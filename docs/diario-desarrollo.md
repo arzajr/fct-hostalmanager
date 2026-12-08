@@ -697,3 +697,24 @@ Creé la vista `panel/habitaciones/index.blade.php` con las columnas «Número»
 | Abrí el mismo listado con la cuenta del Hostal de prueba. | Apareció «Todavía no hay habitaciones en este establecimiento.». La habitación `201` de Las Vegas quedó fuera del listado. |
 | Desde habitaciones pulsé «Ver reservas» y después «Ver habitaciones». | Volví al listado del mismo establecimiento sin escribir las direcciones a mano. |
 | Pulsé «Cerrar sesión» desde habitaciones y volví a abrir `/panel/habitaciones`. | Laravel me redirigió al inicio de sesión. |
+
+### Cambio de estado de una habitación desde recepción
+
+Añadí al panel la posibilidad de poner una habitación en mantenimiento y volver a activarla. Decidí permitir el paso a mantenimiento aunque la habitación tenga reservas en curso o futuras. Así, recepción puede registrar una avería en cuanto la detecta. La aplicación bloquea las nuevas reservas y avisa al personal para que revise las estancias afectadas. El establecimiento decide cómo gestionarlas.
+
+En `Panel\HabitacionController::index()` añadí `rooms.id` a la consulta para que cada fila del listado pudiera identificar la habitación que se quiere actualizar. Registré la ruta `PATCH /panel/habitaciones/{habitacionId}/estado`, protegida por `auth`, y la asocié al método `actualizarEstado()`.
+
+En el controlador limité los valores admitidos a `active` y `maintenance`. Para localizar y actualizar la habitación utilicé tanto su identificador como el `establishment_id` de la cuenta autenticada. Al guardar el estado `maintenance`, el controlador comprueba si esa habitación tiene alguna reserva `pending` o `confirmed` con salida posterior al día actual. Si encuentra alguna, añade un aviso a la confirmación del cambio.
+
+En la vista añadí la columna «Acciones». Cada fila muestra «Poner en mantenimiento» cuando la habitación está activa y «Volver a activar» cuando está en mantenimiento. Durante la primera prueba observé que la confirmación y el aviso aparecían dos veces. Localicé los bloques duplicados en Blade y eliminé la copia.
+
+### Comprobaciones con la habitación 201
+
+| Prueba | Resultado observado |
+|---|---|
+| Puse la habitación `201` en mantenimiento desde el panel de Las Vegas. | El estado cambió a «En mantenimiento», el botón pasó a «Volver a activar» y apareció el aviso de reservas en curso o futuras. |
+| Busqué una estancia del 22 al 24 de diciembre de 2026 con la `201` en mantenimiento. | La búsqueda mostró «No hay habitaciones disponibles para estas fechas.». |
+| Volví a activar la `201` y repetí la búsqueda con las mismas fechas. | La habitación volvió a aparecer entre las disponibles. |
+| Revisé en el panel las reservas `4` y `8` después de ambos cambios de estado. | Las dos conservaron el estado `confirmed`. |
+
+Elegí el mismo intervalo para ambas búsquedas porque tenía tarifa y ninguna reserva coincidía con esas fechas. Así pude comprobar el efecto del cambio de estado de la habitación sobre la disponibilidad.

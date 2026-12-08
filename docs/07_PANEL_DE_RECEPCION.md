@@ -40,6 +40,20 @@ Desde esta pantalla, **Ver reservas** devuelve al listado de reservas y **Cerrar
 | Cancelación | Al cancelar la reserva 7, apareció la confirmación. La fila siguió visible con estado `cancelled` y desapareció su botón de cancelación. |
 | Disponibilidad tras cancelar | La habitación 201 volvió a aparecer para el periodo del 17 al 19 de diciembre de 2026. El formulario mostró un precio de 120,00 € por las dos noches. |
 | Cierre de sesión | El botón redirigió a `/login`. Al abrir directamente `/panel/reservas` en la misma ventana, la aplicación volvió a pedir las credenciales. |
+| Acciones | Permite poner la habitación en mantenimiento o volver a activarla, según su estado actual. |
+
+### Poner una habitación en mantenimiento y volver a activarla
+
+Desde **Ver habitaciones**, recepción puede cambiar el estado operativo de una habitación de su establecimiento. La columna **Acciones** muestra el botón correspondiente a su estado actual.
+
+| Estado actual | Acción disponible | Efecto |
+|---|---|---|
+| Activa | Poner en mantenimiento | La habitación queda en mantenimiento y deja de ofrecerse para nuevas reservas. |
+| En mantenimiento | Volver a activar | La habitación vuelve a ofrecerse para las fechas en que tenga tarifa y disponibilidad. |
+
+Al poner una habitación en mantenimiento, el panel comprueba si tiene reservas pendientes (`pending`) o confirmadas (`confirmed`) cuya salida sea posterior al día actual. Esta condición incluye tanto las estancias en curso como las futuras. Las reservas canceladas y las que terminan hoy quedan fuera de la comprobación.
+
+Si hay alguna estancia que revisar, recepción recibe un aviso junto a la confirmación del cambio. Desde **Ver reservas** puede consultar las fechas y los datos de contacto del huésped. Las reservas existentes conservan su estado tanto al poner la habitación en mantenimiento como al volver a activarla.
 
 ## Prueba automática de cancelación entre establecimientos
 

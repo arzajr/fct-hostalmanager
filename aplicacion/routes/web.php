@@ -42,3 +42,8 @@ Route::patch('/panel/reservas/{reservaId}/cancelar', [PanelReservaController::cl
 Route::get('/panel/habitaciones', [HabitacionController::class, 'index'])
     ->middleware('auth')
     ->name('panel.habitaciones.index');
+
+Route::patch('/panel/habitaciones/{habitacionId}/estado', [HabitacionController::class, 'actualizarEstado'])
+    ->middleware('auth')
+    ->whereNumber('habitacionId')
+    ->name('panel.habitaciones.actualizarEstado');

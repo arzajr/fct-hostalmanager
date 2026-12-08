@@ -26,12 +26,17 @@
         <p role="alert">{{ session('aviso') }}</p>
         @endif
 
+        @error('operational_status')
+        <p role="alert">{{ $message }}</p>
+        @enderror
+
         <table>
             <thead>
                 <tr>
                     <th scope="col">Número</th>
                     <th scope="col">Tipo</th>
                     <th scope="col">Estado</th>
+                    <th scope="col">Acciones</th>
                 </tr>
             </thead>
             <tbody>
@@ -40,10 +45,27 @@
                     <td>{{ $habitacion->number }}</td>
                     <td>{{ $habitacion->room_type_name }}</td>
                     <td>{{ $habitacion->operational_status === 'maintenance' ? 'En mantenimiento' : 'Activa' }}</td>
+                    <td>
+                        <form method="POST"
+                            action="{{ route('panel.habitaciones.actualizarEstado', ['habitacionId' => $habitacion->id]) }}">
+                            @csrf
+                            @method('PATCH')
+
+                            @if ($habitacion->operational_status === 'active')
+                            <button type="submit" name="operational_status" value="maintenance">
+                                Poner en mantenimiento
+                            </button>
+                            @else
+                            <button type="submit" name="operational_status" value="active">
+                                Volver a activar
+                            </button>
+                            @endif
+                        </form>
+                    </td>
                 </tr>
                 @empty
                 <tr>
-                    <td colspan="3">Todavía no hay habitaciones en este establecimiento.</td>
+                    <td colspan="4">Todavía no hay habitaciones en este establecimiento.</td>
                 </tr>
                 @endforelse
             </tbody>
