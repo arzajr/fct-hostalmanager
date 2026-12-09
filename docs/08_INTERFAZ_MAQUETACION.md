@@ -73,3 +73,16 @@ Recepción consulta las reservas de su establecimiento mediante tarjetas. La par
 En móvil se muestra una tarjeta por fila. A partir de 992 px se muestran dos. Cuando el establecimiento no tiene reservas, el panel presenta el mensaje «Todavía no hay reservas en este establecimiento».
 
 Las reservas pendientes y confirmadas incluyen la acción «Cancelar reserva». Tras la cancelación, el panel muestra un mensaje de confirmación y la tarjeta queda identificada como «Cancelada». Desde «Ver habitaciones», recepción puede pasar a la gestión de las habitaciones de su establecimiento.
+
+## 6. Panel de habitaciones de recepción
+
+**Ruta:** `/panel/habitaciones`  
+**Vista:** `aplicacion/resources/views/panel/habitaciones/index.blade.php`
+
+Cada tarjeta muestra el número de habitación, el tipo y el estado operativo. En móvil se presenta una tarjeta por fila. A partir de 992 px se distribuyen en dos columnas.
+
+Una habitación activa muestra la etiqueta verde «Activa» y el botón «Poner en mantenimiento». Una habitación en mantenimiento muestra la etiqueta ámbar «En mantenimiento» y el botón «Volver a activar». Tras un cambio correcto, recepción ve la confirmación y la tarjeta refleja el nuevo estado.
+
+El estado operativo indica si la habitación está habilitada para admitir reservas. La disponibilidad para una estancia concreta depende también de las fechas solicitadas.
+
+El enlace «Ver reservas» permite regresar al listado de reservas del establecimiento. Si el establecimiento carece de habitaciones, el panel muestra un mensaje informativo.

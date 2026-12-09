@@ -768,3 +768,9 @@ Probé el formulario a 390 px con una contraseña incorrecta. El aviso apareció
 Sustituí la tabla de nueve columnas por una tarjeta por reserva para que recepción pueda consultar el nombre del huésped, la habitación y las fechas desde el móvil sin desplazarse hacia los lados. Comprobé que a 390 px las tarjetas se muestran en una columna y que a 1024 px se distribuyen en dos.
 
 Desde el panel cancelé una reserva de prueba confirmada. Comprobé que apareció el mensaje de confirmación y que la tarjeta de esa misma reserva pasó a mostrar «Cancelada» y dejó de ofrecer el botón de cancelación.
+
+### Maquetación del panel de habitaciones
+
+Sustituí la tabla de habitaciones por tarjetas para que recepción pueda consultar desde el móvil el número, el tipo y el estado operativo de cada habitación. Mantuve la misma cabecera y distribución que en el panel de reservas para que ambas pantallas resulten familiares.
+
+Comprobé la vista a 390 px con una habitación de prueba. Al pulsar «Poner en mantenimiento», apareció la confirmación y la tarjeta mostró «En mantenimiento» y «Volver a activar». Después volví a activar la misma habitación y comprobé que recuperaba su estado inicial y la acción «Poner en mantenimiento».
