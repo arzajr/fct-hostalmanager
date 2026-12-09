@@ -62,3 +62,14 @@ El funcionamiento del envío y la confirmación se explica en [Reserva de una ha
 La cabecera identifica la aplicación como HostalManager. Debajo, una tarjeta con el título «Acceso de recepción» reúne los campos de correo electrónico y contraseña y el botón «Iniciar sesión». En móvil aprovecha el ancho disponible y, en pantallas mayores, se centra y reduce su anchura. Los campos permanecen en una columna.
 
 Cuando falla el acceso, el formulario muestra el mensaje en un aviso rojo sin viñetas. Conserva el correo introducido y deja vacía la contraseña. Tras identificarse correctamente, el personal accede al panel de reservas de su establecimiento.
+
+## 5. Panel de reservas de recepción
+
+**Ruta:** `/panel/reservas`  
+**Vista:** `aplicacion/resources/views/panel/reservas/index.blade.php`
+
+Recepción consulta las reservas de su establecimiento mediante tarjetas. La parte superior de cada tarjeta identifica la reserva por su número, muestra el estado en castellano y destaca el nombre del huésped y la habitación. Debajo aparecen la entrada y la salida en formato `dd/mm/aaaa`, el precio total en euros y los enlaces de teléfono y correo electrónico.
+
+En móvil se muestra una tarjeta por fila. A partir de 992 px se muestran dos. Cuando el establecimiento no tiene reservas, el panel presenta el mensaje «Todavía no hay reservas en este establecimiento».
+
+Las reservas pendientes y confirmadas incluyen la acción «Cancelar reserva». Tras la cancelación, el panel muestra un mensaje de confirmación y la tarjeta queda identificada como «Cancelada». Desde «Ver habitaciones», recepción puede pasar a la gestión de las habitaciones de su establecimiento.

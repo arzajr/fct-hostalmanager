@@ -762,3 +762,9 @@ Quedo comprobada también la validación del correo electrónico. Desactivé tem
 Adapté la vista de acceso de recepción a móvil con Bootstrap. Agrupé el correo electrónico, la contraseña y el botón «Iniciar sesión» en una tarjeta. Reutilicé el botón Azul Hostal de la hoja de estilos compartida. En pantallas grandes, la tarjeta queda centrada y conserva los campos en vertical.
 
 Probé el formulario a 390 px con una contraseña incorrecta. El aviso apareció encima de los campos, el correo se conservó y la contraseña quedó vacía. Después accedí con una cuenta válida y comprobé la redirección a `/panel/reservas`.
+
+### Maquetación del panel de reservas de recepción
+
+Sustituí la tabla de nueve columnas por una tarjeta por reserva para que recepción pueda consultar el nombre del huésped, la habitación y las fechas desde el móvil sin desplazarse hacia los lados. Comprobé que a 390 px las tarjetas se muestran en una columna y que a 1024 px se distribuyen en dos.
+
+Desde el panel cancelé una reserva de prueba confirmada. Comprobé que apareció el mensaje de confirmación y que la tarjeta de esa misma reserva pasó a mostrar «Cancelada» y dejó de ofrecer el botón de cancelación.
