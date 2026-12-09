@@ -782,3 +782,9 @@ Antes de volver a ejecutar los tests que usan `RefreshDatabase`, quise comprobar
 Para verificarlo, ejecuté por separado `ConexionDePruebasTest`. Este test consulta `SELECT DATABASE()` y pasó con una aserción, lo que confirmó que MariaDB había abierto `testing`. Después repetí la consulta desde Tinker y obtuve `laravel`. Así comprobé que las pruebas y el desarrollo utilizaban bases distintas.
 
 Localicé cuatro clases de prueba que usan `RefreshDatabase`. Queda pendiente añadir y probar una comprobación que detenga esas pruebas si la base activa es distinta de `testing`, antes de que Laravel pueda reconstruir las tablas.
+
+## 10 de diciembre de 2026 · Nombre e idioma de HostalManager
+
+Configuré `HostalManager` como nombre de la aplicación y `es` como idioma principal. Mantuve `en` como idioma de respaldo para los mensajes que carezcan de traducción al español.
+
+Actualicé `.env` para aplicar la configuración en mi entorno local y `.env.example` para que las nuevas instalaciones partan de los mismos valores. Desde Laravel Tinker comprobé que la aplicación cargaba `HostalManager`, `es` y `en`, respectivamente.
