@@ -788,3 +788,11 @@ Localicé cuatro clases de prueba que usan `RefreshDatabase`. Queda pendiente a�
 Configuré `HostalManager` como nombre de la aplicación y `es` como idioma principal. Mantuve `en` como idioma de respaldo para los mensajes que carezcan de traducción al español.
 
 Actualicé `.env` para aplicar la configuración en mi entorno local y `.env.example` para que las nuevas instalaciones partan de los mismos valores. Desde Laravel Tinker comprobé que la aplicación cargaba `HostalManager`, `es` y `en`, respectivamente.
+
+## 10 de diciembre de 2026 · Revisión de dependencias y actualización de Symfony
+
+Revisé las dependencias de Composer y moví Laravel Tinker a `require-dev`, ya que lo utilizo para hacer comprobaciones desde la terminal durante el desarrollo. Verifiqué que `composer.lock` lo recoge en `packages-dev` y conserva la versión `3.2.0`.
+
+La auditoría de Composer detectó cinco avisos de seguridad en tres componentes de Symfony. Primero simulé la actualización y comprobé que `http-kernel` también necesitaba una versión más reciente de `http-foundation`. Actualicé ambos a `8.1.13`, y `mailer` y `routing` a `8.1.12`.
+
+Tras aplicar los parches, Composer dejó de mostrar avisos de seguridad. Ejecuté la suite completa con `sail artisan test` y pasaron los 7 tests con 22 aserciones.
