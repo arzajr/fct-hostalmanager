@@ -774,3 +774,11 @@ Desde el panel cancelé una reserva de prueba confirmada. Comprobé que apareci�
 Sustituí la tabla de habitaciones por tarjetas para que recepción pueda consultar desde el móvil el número, el tipo y el estado operativo de cada habitación. Mantuve la misma cabecera y distribución que en el panel de reservas para que ambas pantallas resulten familiares.
 
 Comprobé la vista a 390 px con una habitación de prueba. Al pulsar «Poner en mantenimiento», apareció la confirmación y la tarjeta mostró «En mantenimiento» y «Volver a activar». Después volví a activar la misma habitación y comprobé que recuperaba su estado inicial y la acción «Poner en mantenimiento».
+
+## 9 de diciembre de 2026 · Comprobación de la base de datos de pruebas
+
+Antes de volver a ejecutar los tests que usan `RefreshDatabase`, quise comprobar que las habitaciones y reservas de desarrollo quedaban fuera de las pruebas. Revisé `phpunit.xml` y vi que `DB_DATABASE` tenía el valor `testing`.
+
+Para verificarlo, ejecuté por separado `ConexionDePruebasTest`. Este test consulta `SELECT DATABASE()` y pasó con una aserción, lo que confirmó que MariaDB había abierto `testing`. Después repetí la consulta desde Tinker y obtuve `laravel`. Así comprobé que las pruebas y el desarrollo utilizaban bases distintas.
+
+Localicé cuatro clases de prueba que usan `RefreshDatabase`. Queda pendiente añadir y probar una comprobación que detenga esas pruebas si la base activa es distinta de `testing`, antes de que Laravel pueda reconstruir las tablas.

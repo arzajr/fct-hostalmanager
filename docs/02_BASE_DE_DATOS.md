@@ -6,6 +6,18 @@ HostalManager utiliza MariaDB para gestionar las reservas de habitaciones. Las m
 
 El modelo de alojamiento comprende siete tablas. `establishments`, `room_types` y `rooms` describen el alojamiento disponible. `guests` y `reservations` registran quién se aloja, en qué habitación y durante qué fechas. `room_rates` contiene las tarifas por noche. La tabla `users` de Laravel se ha ampliado para vincular cada cuenta del personal con su establecimiento.
 
+### Base de datos de pruebas
+
+HostalManager utiliza `laravel` durante el desarrollo y `testing` para las pruebas automáticas. Esta separación permite que los tests que usan `RefreshDatabase` reconstruyan las tablas de `testing` sin afectar a las reservas guardadas en `laravel`.
+
+En `aplicacion/phpunit.xml`, `DB_DATABASE` tiene el valor `testing`. Para comprobar qué base se abre realmente, `ConexionDePruebasTest` ejecuta `SELECT DATABASE()` y verifica que MariaDB devuelve `testing`. Este test es de solo lectura y puede ejecutarse por separado desde `aplicacion/`:
+
+```bash
+./vendor/bin/sail artisan test tests/Feature/ConexionDePruebasTest.php
+```
+
+La comprobación pasó. Al ejecutar la misma consulta desde Tinker en el entorno de desarrollo, MariaDB devolvió `laravel`.
+
 ## 2. Establecimientos, tipos de habitación y habitaciones
 
 | Tabla | Qué representa | Reglas del esquema |
