@@ -802,3 +802,11 @@ Tras aplicar los parches, Composer dejó de mostrar avisos de seguridad. Ejecut�
 Comprobé que el contenedor de Sail ejecutaba PHP `8.5.13` y cumplía los requisitos de `composer.lock`. Al revisar si la instalación también funcionaría con PHP `8.3.0`, descubrí que 17 componentes de Symfony exigían PHP `8.4.1` como mínimo. Cambié el requisito de `composer.json` de `^8.3` a `^8.4.1` y sincronicé `composer.lock`.
 
 Durante la comprobación, Composer informó de dos avisos de seguridad en `nesbot/carbon`. Simulé la actualización y comprobé que bastaba con pasar de `3.15.1` a `3.15.2`. Apliqué el parche, la auditoría terminó sin avisos de seguridad conocidos y ejecuté la suite completa en Sail.
+
+## Reserva con teclado y enlaces de documentación
+
+Completé el flujo de reserva con el teclado, desde la búsqueda de disponibilidad hasta la confirmación. Probé dos formas de introducir las fechas de entrada y salida: escribir los valores numéricos y abrir el calendario con `Enter` para seleccionar el día con las flechas.
+
+Actualicé el README principal para describir el diseño adaptable de la interfaz y su enfoque mobile first. Retiré la mención a WCAG AA porque la prueba realizada cubre la navegación con teclado en el flujo de reserva y la conformidad AA requiere una evaluación más amplia.
+
+Añadí al índice el documento `08_INTERFAZ_MAQUETACION.md` con su descripción y enlacé el README principal desde `aplicacion/README.md`.

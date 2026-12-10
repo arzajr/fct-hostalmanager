@@ -17,7 +17,7 @@ El sistema consta de:
 * **Backend:** PHP 8.5 / Laravel 13 (Arquitectura MVC, Eloquent ORM, Blade)
 * **Base de Datos:** MariaDB 11.4 (SGBD Relacional, 7 tablas)
 * **Entorno & Contenedores:** Docker Desktop + Laravel Sail sobre **WSL2 (Ubuntu 24.04 LTS)**
-* **Frontend:** HTML5, CSS3, Bootstrap 5 (Responsive & WCAG AA)
+* **Frontend:** HTML5, CSS3 y Bootstrap 5, con diseño adaptable y enfoque *mobile first*.
 * **Control de Versiones:** Git & GitHub
 
 ---
@@ -31,6 +31,7 @@ Toda la documentación técnica se encuentra organizada en el directorio [`/docs
 * [`05_CONSULTA_DE_DISPONIBILIDAD.md`](./docs/05_CONSULTA_DE_DISPONIBILIDAD.md): Consulta de habitaciones disponibles desde el navegador, con validación de las fechas de entrada y salida.
 * [`06_RESERVA_DESDE_NAVEGADOR.md`](./docs/06_RESERVA_DESDE_NAVEGADOR.md): Reserva de una habitación desde el navegador, desde la consulta del precio hasta la introducción de los datos del huésped y la confirmación de la estancia.
 * [`07_PANEL_DE_RECEPCION.md`](./docs/07_PANEL_DE_RECEPCION.md): Inicio de sesión del personal, consulta y cancelación de reservas del propio establecimiento y prueba automática que impide cancelar reservas de otro hotel.
+* [`08_INTERFAZ_MAQUETACION.md`](./docs/08_INTERFAZ_MAQUETACION.md): Maquetación de las vistas de HostalManager con Blade y Bootstrap 5, con diseño adaptable a partir de la vista móvil y estilos propios para los formularios y botones.
 * [`diario-desarrollo.md`](./docs/diario-desarrollo.md): Registro cronológico del desarrollo, las decisiones tomadas y las pruebas realizadas.
 
 ---
