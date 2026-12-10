@@ -796,3 +796,9 @@ Revisé las dependencias de Composer y moví Laravel Tinker a `require-dev`, ya 
 La auditoría de Composer detectó cinco avisos de seguridad en tres componentes de Symfony. Primero simulé la actualización y comprobé que `http-kernel` también necesitaba una versión más reciente de `http-foundation`. Actualicé ambos a `8.1.13`, y `mailer` y `routing` a `8.1.12`.
 
 Tras aplicar los parches, Composer dejó de mostrar avisos de seguridad. Ejecuté la suite completa con `sail artisan test` y pasaron los 7 tests con 22 aserciones.
+
+## Versión mínima de PHP y actualización de Carbon
+
+Comprobé que el contenedor de Sail ejecutaba PHP `8.5.13` y cumplía los requisitos de `composer.lock`. Al revisar si la instalación también funcionaría con PHP `8.3.0`, descubrí que 17 componentes de Symfony exigían PHP `8.4.1` como mínimo. Cambié el requisito de `composer.json` de `^8.3` a `^8.4.1` y sincronicé `composer.lock`.
+
+Durante la comprobación, Composer informó de dos avisos de seguridad en `nesbot/carbon`. Simulé la actualización y comprobé que bastaba con pasar de `3.15.1` a `3.15.2`. Apliqué el parche, la auditoría terminó sin avisos de seguridad conocidos y ejecuté la suite completa en Sail.
