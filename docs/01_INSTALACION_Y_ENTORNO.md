@@ -92,3 +92,51 @@ Abrí `http://localhost` en el navegador y comprobé que se mostraba la página 
 ## Estado de la verificación
 
 Esta secuencia se verificó en el entorno donde se creó la aplicación. Queda pendiente ensayar la instalación desde un clon limpio y completar los pasos para recuperar las dependencias y preparar el archivo `.env` a partir de `.env.example`.
+
+## 6. Configuración de Cloudflare Turnstile
+
+HostalManager integra Cloudflare Turnstile en el formulario público de reserva para reducir los envíos automatizados.
+
+La configuración se realiza mediante las siguientes variables de entorno en `aplicacion/.env`:
+
+```dotenv
+TURNSTILE_ENABLED=true
+TURNSTILE_SITE_KEY=
+TURNSTILE_SECRET_KEY=
+```
+
+| Variable | Finalidad |
+|---|---|
+| `TURNSTILE_ENABLED` | Controla la activación del servicio en los entornos local y de pruebas. |
+| `TURNSTILE_SITE_KEY` | Clave pública utilizada por el componente de verificación del navegador. |
+| `TURNSTILE_SECRET_KEY` | Clave privada utilizada por Laravel para validar el token con Cloudflare. |
+
+Las variables se centralizan en `config/services.php`.
+
+### Desarrollo local
+
+Cloudflare proporciona [claves oficiales de prueba](https://developers.cloudflare.com/turnstile/troubleshooting/testing/) compatibles con `localhost`.
+
+Para simular una verificación satisfactoria se pueden utilizar los siguientes valores:
+
+```dotenv
+TURNSTILE_ENABLED=true
+TURNSTILE_SITE_KEY=1x00000000000000000000AA
+TURNSTILE_SECRET_KEY=1x0000000000000000000000000000000AA
+```
+
+### Ejecución sin conexión a Internet
+
+En el entorno local se puede desactivar temporalmente Turnstile para realizar demostraciones sin depender de servicios externos.
+
+```dotenv
+TURNSTILE_ENABLED=false
+```
+
+Después de modificar la configuración, se puede limpiar la caché desde `aplicacion/`:
+
+```bash
+sail artisan config:clear
+```
+
+En los entornos distintos de `local` y `testing`, la aplicación exige la verificación independientemente del valor de `TURNSTILE_ENABLED`. Para producción se deben configurar las claves reales correspondientes al dominio de la aplicación.

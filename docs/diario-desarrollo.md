@@ -826,3 +826,36 @@ Creé `LimiteIntentosReservaTest.php` para comprobar el comportamiento del middl
 Los cinco primeros intentos devolvieron un código HTTP `422` al incumplir las reglas de validación. El sexto devolvió un código HTTP `429` al superar el límite establecido.
 
 La prueba individual superó las seis aserciones. Posteriormente ejecuté la suite completa y obtuve 8 pruebas superadas y 28 aserciones.
+
+## Integración de Cloudflare Turnstile
+
+Después de limitar la frecuencia de envío del formulario de reserva, estudié distintas alternativas para reducir las reservas automatizadas. Valoré la incorporación de un campo trampa y finalmente elegí Cloudflare Turnstile por su facilidad de integración y su reducido impacto en la experiencia del huésped.
+
+### Configuración e integración
+
+Añadí las variables de entorno correspondientes a las claves pública y privada y centralicé su configuración en `config/services.php`.
+
+Incorporé el componente de verificación en el formulario de reserva, respetando la maquetación existente y utilizando un ancho flexible para adaptarlo a dispositivos móviles.
+
+Creé `TurnstileService` para gestionar la comunicación con la API externa mediante el cliente HTTP de Laravel. Inyecté este servicio en los métodos `create()` y `store()` de `ReservaController`.
+
+Situé la verificación antes de iniciar la transacción de base de datos para evitar mantenerla abierta mientras se espera la respuesta de Cloudflare.
+
+### Gestión de errores y demostración local
+
+Implementé la gestión de errores de conexión y establecí un tiempo máximo de espera de cinco segundos. Cuando la verificación falla, el huésped recibe un mensaje y conserva los datos introducidos.
+
+Pensando en la defensa del proyecto, añadí la variable `TURNSTILE_ENABLED` para permitir la ejecución sin conexión a Internet en los entornos local y de pruebas. En el resto de entornos, la verificación permanece obligatoria.
+
+### Comprobaciones realizadas
+
+Utilicé las claves oficiales de prueba de Cloudflare para comprobar los siguientes escenarios:
+
+- Reserva completada con una verificación satisfactoria.
+- Reserva rechazada por el servidor pese a mostrar una verificación satisfactoria en el navegador.
+- Fallo de conexión con Cloudflare mediante una prueba automática.
+- Reserva completada en el entorno local sin conexión a Internet y con Turnstile desactivado.
+
+Adapté `ReservaDesdeNavegadorTest` para simular las respuestas de Cloudflare mediante `Http::fake()` y añadí una prueba específica para los errores de conexión.
+
+Las dos pruebas de reserva superaron 16 aserciones. Finalmente, ejecuté la suite completa con `sail artisan test` y obtuve 9 pruebas superadas y 35 aserciones.

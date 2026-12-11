@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
+use Illuminate\Support\Facades\Http;
 
 class ReservaDesdeNavegadorTest extends TestCase
 {
@@ -12,6 +13,15 @@ class ReservaDesdeNavegadorTest extends TestCase
 
     public function test_un_huesped_puede_confirmar_una_reserva_de_dos_noches(): void
     {
+        config(['services.turnstile.enabled' => true]);
+
+        Http::preventStrayRequests();
+
+        Http::fake([
+            'https://challenges.cloudflare.com/turnstile/v0/siteverify' =>
+            Http::response(['success' => true], 200),
+        ]);
+
         $entrada = today()->addDay();
         $fechas = [
             'entrada' => $entrada->toDateString(),
@@ -66,7 +76,11 @@ class ReservaDesdeNavegadorTest extends TestCase
 
         $respuesta = $this->post(
             route('reservas.store', ['habitacionId' => $habitacionId]),
-            [...$fechas, ...$datosHuesped]
+            [
+                ...$fechas,
+                ...$datosHuesped,
+                'cf-turnstile-response' => 'token-de-prueba',
+            ]
         );
 
         $respuesta->assertSessionHasNoErrors();
@@ -86,5 +100,55 @@ class ReservaDesdeNavegadorTest extends TestCase
 
         $reservaId = DB::table('reservations')->where('guest_id', $huespedId)->value('id');
         $respuesta->assertSessionHas('confirmacion', "Reserva confirmada. Número de reserva: {$reservaId}.");
+    }
+
+    public function test_no_se_crea_una_reserva_si_falla_la_conexion_con_turnstile(): void
+    {
+        config(['services.turnstile.enabled' => true]);
+
+        Http::preventStrayRequests();
+
+        Http::fake([
+            'https://challenges.cloudflare.com/turnstile/v0/siteverify' =>
+            Http::failedConnection(),
+        ]);
+
+        $fechas = [
+            'entrada' => today()->addDay()->toDateString(),
+            'salida' => today()->addDays(3)->toDateString(),
+        ];
+
+        $datosHuesped = [
+            'first_name' => 'Ana',
+            'last_name' => 'Prueba',
+            'email' => 'ana@example.test',
+            'phone' => '600000000',
+        ];
+
+        $formulario = route('reservas.create', [
+            'habitacionId' => 1,
+            ...$fechas,
+        ]);
+
+        $respuesta = $this->from($formulario)->post(
+            route('reservas.store', ['habitacionId' => 1]),
+            [
+                ...$fechas,
+                ...$datosHuesped,
+                'cf-turnstile-response' => 'token-de-prueba',
+            ]
+        );
+
+        $respuesta->assertRedirect($formulario);
+
+        $respuesta->assertSessionHasErrors([
+            'cf-turnstile-response' =>
+            'No se ha podido contactar con el servicio de verificación. Inténtalo de nuevo.',
+        ]);
+
+        $respuesta->assertSessionHasInput('email', $datosHuesped['email']);
+
+        $this->assertDatabaseCount('guests', 0);
+        $this->assertDatabaseCount('reservations', 0);
     }
 }

@@ -5,10 +5,12 @@ namespace App\Http\Controllers;
 use App\Services\ReservationPriceCalculator;
 use App\Services\ReservationService;
 use App\Services\RoomAvailabilityService;
+use App\Services\TurnstileService;
 use DateTimeImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\ValidationException;
 
 class ReservaController extends Controller
 {
@@ -16,7 +18,8 @@ class ReservaController extends Controller
         Request $request,
         int $habitacionId,
         ReservationPriceCalculator $calculador,
-        RoomAvailabilityService $disponibilidad
+        RoomAvailabilityService $disponibilidad,
+        TurnstileService $turnstile
     ) {
         $validador = Validator::make($request->only(['entrada', 'salida']), [
             'entrada' => ['required', 'date_format:Y-m-d', 'after_or_equal:today'],
@@ -68,11 +71,17 @@ class ReservaController extends Controller
             'habitacion' => $habitacion,
             'fechas' => $fechas,
             'total' => $total,
+            'turnstileActivo' => $turnstile->estaActivo(),
         ]);
     }
 
-    public function store(Request $request, int $habitacionId, ReservationService $reservas)
-    {
+    public function store(
+        Request $request,
+        int $habitacionId,
+        ReservationService $reservas,
+        TurnstileService $turnstile
+    ) {
+        $turnstileActivo = $turnstile->estaActivo();
         $datos = $request->validate([
             'entrada' => ['required', 'date_format:Y-m-d', 'after_or_equal:today'],
             'salida' => ['required', 'date_format:Y-m-d', 'after:entrada'],
@@ -80,6 +89,9 @@ class ReservaController extends Controller
             'last_name' => ['required', 'string', 'max:150'],
             'email' => ['required', 'email', 'max:255'],
             'phone' => ['required', 'string', 'max:30'],
+            'cf-turnstile-response' => $turnstileActivo
+                ? ['required', 'string', 'max:2048']
+                : ['exclude'],
         ], [
             'entrada.after_or_equal' => 'La fecha de entrada debe ser hoy o posterior.',
             'entrada.required' => 'Indica la fecha de entrada.',
@@ -103,7 +115,29 @@ class ReservaController extends Controller
             'phone.required' => 'Indica tu teléfono.',
             'phone.string' => 'El teléfono debe ser un texto.',
             'phone.max' => 'El teléfono puede tener hasta 30 caracteres.',
+
+            'cf-turnstile-response.required' => 'Completa la verificación de seguridad.',
+            'cf-turnstile-response.string' => 'La verificación de seguridad no es válida.',
+            'cf-turnstile-response.max' => 'La verificación de seguridad no es válida.',
         ]);
+
+        if ($turnstileActivo) {
+            try {
+                $verificado = $turnstile->verificar(
+                    $datos['cf-turnstile-response']
+                );
+            } catch (\RuntimeException $error) {
+                throw ValidationException::withMessages([
+                    'cf-turnstile-response' => $error->getMessage(),
+                ]);
+            }
+
+            if (! $verificado) {
+                throw ValidationException::withMessages([
+                    'cf-turnstile-response' => 'No se ha podido completar la verificación de seguridad. Inténtalo de nuevo.',
+                ]);
+            }
+        }
 
         $habitacion = DB::table('rooms')
             ->join('establishments', 'rooms.establishment_id', '=', 'establishments.id')

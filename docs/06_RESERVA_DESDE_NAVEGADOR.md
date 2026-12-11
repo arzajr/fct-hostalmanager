@@ -129,3 +129,55 @@ La prueba puede ejecutarse individualmente desde `aplicacion/`:
 ```bash
 sail artisan test --filter=LimiteIntentosReservaTest
 ```
+
+## Verificación mediante Cloudflare Turnstile
+
+El formulario de reserva incorpora Cloudflare Turnstile como medida complementaria a la limitación de solicitudes.
+
+El componente se encuentra en `resources/views/reservas/create.blade.php`, entre el resumen de la estancia y el botón de confirmación.
+
+### Funcionamiento
+
+1. El huésped cumplimenta el formulario de reserva.
+2. Cloudflare realiza la verificación y genera un token temporal.
+3. El navegador envía el token junto con los datos del huésped mediante el campo `cf-turnstile-response`.
+4. Laravel valida los datos recibidos y consulta la API de Cloudflare.
+5. Si la verificación es satisfactoria, continúa el proceso de reserva.
+
+### Servicio de verificación
+
+El servicio `App\Services\TurnstileService` centraliza la comunicación con Cloudflare mediante el cliente HTTP de Laravel.
+
+| Método | Responsabilidad |
+|---|---|
+| `estaActivo()` | Determina si debe aplicarse la verificación según el entorno y la configuración. |
+| `verificar()` | Envía el token a Cloudflare y comprueba la respuesta recibida. |
+
+La petición HTTP tiene un tiempo máximo de espera de cinco segundos. La verificación se realiza antes de iniciar la transacción que registra al huésped y la reserva.
+
+### Gestión de errores
+
+| Situación | Comportamiento |
+|---|---|
+| Token ausente | Se solicita completar la verificación. |
+| Token rechazado | Se muestra un mensaje de error y se permite repetir el intento. |
+| Fallo de conexión | Se informa al huésped de que no se ha podido contactar con el servicio. |
+| Respuesta HTTP fallida | Se informa de la indisponibilidad del servicio. |
+| Servicio desactivado en local | Se omite la verificación y se permite continuar con la reserva. |
+
+Cuando la verificación falla, el formulario conserva los datos introducidos por el huésped y se interrumpe el proceso antes de realizar inserciones en la base de datos.
+
+### Pruebas automáticas
+
+El archivo `aplicacion/tests/Feature/ReservaDesdeNavegadorTest.php` utiliza `Http::fake()` para simular la comunicación con Cloudflare.
+
+Se comprueban dos escenarios:
+
+- Confirmación de una reserva de dos noches con una verificación satisfactoria.
+- Interrupción de la reserva ante un fallo de conexión, comprobando el mensaje de error, la conservación del correo electrónico y la ausencia de nuevos huéspedes y reservas.
+
+Las pruebas pueden ejecutarse desde `aplicacion/`:
+
+```bash
+sail artisan test --filter=ReservaDesdeNavegadorTest
+```

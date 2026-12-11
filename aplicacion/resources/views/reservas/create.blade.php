@@ -6,6 +6,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Reservar habitación {{ $habitacion->number }} · Hotel Restaurante Las Vegas</title>
     @vite('resources/css/hostalmanager.css')
+    @if ($turnstileActivo)
+    <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
+    @endif
 </head>
 
 <body class="bg-light">
@@ -107,6 +110,23 @@
                         </dl>
                     </div>
                 </section>
+
+            @if ($turnstileActivo)
+                <div class="mt-3">
+                    <div class="cf-turnstile"
+                        data-sitekey="{{ config('services.turnstile.site_key') }}"
+                        data-theme="light"
+                        data-size="flexible"
+                        data-language="es">
+                    </div>
+
+                    @error('cf-turnstile-response')
+                    <div class="text-danger mt-2" role="alert">
+                        {{ $message }}
+                    </div>
+                    @enderror
+                </div>
+            @endif
 
                 <button type="submit" class="btn btn-primary w-100 mt-3">Confirmar reserva</button>
             </form>
