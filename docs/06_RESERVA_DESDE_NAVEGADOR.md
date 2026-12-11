@@ -79,7 +79,7 @@ Se utilizó la habitación **201** con entrada el **30/12/2026** y salida el **0
 
 Después del envío, se hicieron dos consultas en Tinker. La primera devolvió **cero huéspedes** con el correo utilizado en la prueba. La segunda devolvió **cero reservas** para la habitación 201 del Hotel Restaurante Las Vegas con esa entrada y esa salida.
 
-## Prueba automática de confirmación de reserva
+## 6. Prueba automática de confirmación de reserva
 
 La prueba `tests/Feature/ReservaDesdeNavegadorTest.php` reproduce las dos peticiones del formulario con una habitación libre y una tarifa de 60,00 € por noche. Utiliza la base de datos de pruebas y calcula las fechas en cada ejecución.
 
@@ -93,4 +93,39 @@ Para ejecutar únicamente esta prueba desde `aplicacion/`:
 
 ```bash
 ./vendor/bin/sail artisan test tests/Feature/ReservaDesdeNavegadorTest.php
+```
+
+## Limitación de solicitudes de reserva
+
+El envío del formulario de reserva está protegido mediante el middleware `throttle` de Laravel, configurado en `aplicacion/routes/web.php`.
+
+```php
+Route::post('/habitaciones/{habitacionId}/reservar', [ReservaController::class, 'store'])
+    ->middleware('throttle:5,1,reservas')
+    ->whereNumber('habitacionId')
+    ->name('reservas.store');
+```
+
+La configuración establece los siguientes parámetros:
+
+| Parámetro | Valor |
+|---|---|
+| Solicitudes máximas | 5 |
+| Intervalo de tiempo | 1 minuto |
+| Identificador para visitantes sin autenticar | Dirección IP |
+| Prefijo del contador | `reservas` |
+| Respuesta al superar el límite | HTTP `429 Too Many Requests` |
+
+El límite se aplica exclusivamente al envío del formulario de reserva. El huésped puede continuar consultando la disponibilidad y accediendo a los formularios de las habitaciones.
+
+Las solicitudes que contienen datos incorrectos también consumen intentos.
+
+### Prueba automática
+
+El archivo `aplicacion/tests/Feature/LimiteIntentosReservaTest.php` comprueba que las cinco primeras solicitudes con datos vacíos reciben una respuesta HTTP `422` y que la sexta recibe una respuesta HTTP `429`.
+
+La prueba puede ejecutarse individualmente desde `aplicacion/`:
+
+```bash
+sail artisan test --filter=LimiteIntentosReservaTest
 ```

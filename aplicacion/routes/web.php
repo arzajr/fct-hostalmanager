@@ -19,6 +19,7 @@ Route::get('/habitaciones/{habitacionId}/reservar', [ReservaController::class, '
     ->name('reservas.create');
 
 Route::post('/habitaciones/{habitacionId}/reservar', [ReservaController::class, 'store'])
+    ->middleware('throttle:5,1,reservas')
     ->whereNumber('habitacionId')
     ->name('reservas.store');
 

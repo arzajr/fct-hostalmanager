@@ -810,3 +810,19 @@ Completé el flujo de reserva con el teclado, desde la búsqueda de disponibilid
 Actualicé el README principal para describir el diseño adaptable de la interfaz y su enfoque mobile first. Retiré la mención a WCAG AA porque la prueba realizada cubre la navegación con teclado en el flujo de reserva y la conformidad AA requiere una evaluación más amplia.
 
 Añadí al índice el documento `08_INTERFAZ_MAQUETACION.md` con su descripción y enlacé el README principal desde `aplicacion/README.md`.
+
+## 11 de diciembre de 2026 · Limitación de solicitudes de reserva
+
+Revisé el funcionamiento del formulario de reserva y detecté que un visitante podía enviar solicitudes de forma ilimitada. Para reducir el riesgo de envíos automatizados y repetitivos, incorporé el middleware `throttle` de Laravel a la ruta `reservas.store`.
+
+Establecí un límite de cinco solicitudes por minuto y dirección IP para visitantes sin autenticar, utilizando el prefijo `reservas` para identificar su contador.
+
+Comprobé mediante `sail artisan route:list` que el middleware estaba asociado correctamente a la ruta POST del formulario.
+
+### Prueba automática del límite de solicitudes
+
+Creé `LimiteIntentosReservaTest.php` para comprobar el comportamiento del middleware. Simulé seis envíos consecutivos con los datos del formulario vacíos para evitar la creación de reservas.
+
+Los cinco primeros intentos devolvieron un código HTTP `422` al incumplir las reglas de validación. El sexto devolvió un código HTTP `429` al superar el límite establecido.
+
+La prueba individual superó las seis aserciones. Posteriormente ejecuté la suite completa y obtuve 8 pruebas superadas y 28 aserciones.
