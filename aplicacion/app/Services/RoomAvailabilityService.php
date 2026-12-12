@@ -18,11 +18,42 @@ class RoomAvailabilityService
 
         return DB::table('reservations')
             ->where('room_id', $habitacionId)
-            ->whereIn('status', ['pending', 'confirmed'])
+            ->where(function ($query) {
+                $query->where('status', 'confirmed')
+                    ->orWhere(function ($query) {
+                        $query->where('status', 'pending')
+                            ->where('confirmation_expires_at', '>', now());
+                    });
+            })
             ->where('check_out', '>', $entradaNueva)
             ->where('check_in', '<', $salidaNueva)
             ->exists();
     }
+
+    public function posibleLiberacionPorCaducidad(
+        int $habitacionId,
+        string $entrada,
+        string $salida
+    ): ?string {
+        $reservasSolapadas = DB::table('reservations')
+            ->where('room_id', $habitacionId)
+            ->where('check_out', '>', $entrada)
+            ->where('check_in', '<', $salida);
+
+        $hayConfirmada = (clone $reservasSolapadas)
+            ->where('status', 'confirmed')
+            ->exists();
+
+        if ($hayConfirmada) {
+            return null;
+        }
+
+        return $reservasSolapadas
+            ->where('status', 'pending')
+            ->where('confirmation_expires_at', '>', now())
+            ->max('confirmation_expires_at');
+    }
+
 
     public function estaDisponible(int $habitacionId, string $entradaNueva, string $salidaNueva): bool
     {

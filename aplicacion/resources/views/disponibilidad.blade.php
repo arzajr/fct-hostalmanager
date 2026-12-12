@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="es">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -17,23 +18,23 @@
         <h1 class="h4 mb-3">Busca tu habitación</h1>
 
         @if (session('confirmacion'))
-            <p class="alert alert-success" role="status">
-                {{ session('confirmacion') }}
-            </p>
+        <p class="alert alert-success" role="status">
+            {{ session('confirmacion') }}
+        </p>
         @endif
 
         @if (session('aviso'))
-            <p class="alert alert-warning" role="alert">
-                {{ session('aviso') }}
-            </p>
+        <p class="alert alert-warning" role="alert">
+            {{ session('aviso') }}
+        </p>
         @endif
 
         @if ($errors->any())
-            <ul class="alert alert-danger list-unstyled" role="alert">
-                @foreach ($errors->all() as $error)
-                    <li>{{ $error }}</li>
-                @endforeach
-            </ul>
+        <ul class="alert alert-danger list-unstyled" role="alert">
+            @foreach ($errors->all() as $error)
+            <li>{{ $error }}</li>
+            @endforeach
+        </ul>
         @endif
 
         <form method="GET" action="{{ route('disponibilidad') }}" class="row g-2">
@@ -45,8 +46,7 @@
                     name="entrada"
                     class="form-control"
                     value="{{ old('entrada', request('entrada')) }}"
-                    required
-                >
+                    required>
             </div>
 
             <div class="col-12 col-md-6">
@@ -57,8 +57,7 @@
                     name="salida"
                     class="form-control"
                     value="{{ old('salida', request('salida')) }}"
-                    required
-                >
+                    required>
             </div>
 
             <div class="col-12">
@@ -69,47 +68,54 @@
         </form>
 
         @isset($disponibles)
-            <section class="mt-4" aria-labelledby="titulo-resultados">
-                <h2 id="titulo-resultados" class="h5 mb-2">
-                    Habitaciones disponibles
-                </h2>
+        <section class="mt-4" aria-labelledby="titulo-resultados">
+            <h2 id="titulo-resultados" class="h5 mb-2">
+                Habitaciones disponibles
+            </h2>
 
-                <p class="small text-body-secondary mb-3">
-                    Del {{ \Carbon\Carbon::parse(request('entrada'))->format('d/m/Y') }}
-                    al {{ \Carbon\Carbon::parse(request('salida'))->format('d/m/Y') }}
-                </p>
+            <p class="small text-body-secondary mb-3">
+                Del {{ \Carbon\Carbon::parse(request('entrada'))->format('d/m/Y') }}
+                al {{ \Carbon\Carbon::parse(request('salida'))->format('d/m/Y') }}
+            </p>
 
-                @if (count($disponibles) === 0)
-                    <p class="alert alert-secondary">
-                        No hay habitaciones disponibles para estas fechas.
-                        Prueba con otras fechas.
-                    </p>
+            @if (count($disponibles) === 0)
+            <p class="alert alert-secondary">
+                No hay habitaciones disponibles para estas fechas.
+
+                @isset($reintentarDesde)
+                Hay solicitudes pendientes de confirmación.
+                Puedes volver a consultar la disponibilidad a partir de las
+                {{ \Carbon\Carbon::parse($reintentarDesde)->timezone('Europe/Madrid')->format('H:i:s') }}.
                 @else
-                    <ul class="list-unstyled d-grid gap-3 mb-0">
-                        @foreach ($disponibles as $habitacion)
-                            <li class="card">
-                                <div class="card-body">
-                                    <h3 class="h6 mb-2">
-                                        Habitación {{ $habitacion->number }}
-                                    </h3>
+                Prueba con otras fechas.
+                @endisset
+            </p>
+            @else
+            <ul class="list-unstyled d-grid gap-3 mb-0">
+                @foreach ($disponibles as $habitacion)
+                <li class="card">
+                    <div class="card-body">
+                        <h3 class="h6 mb-2">
+                            Habitación {{ $habitacion->number }}
+                        </h3>
 
-                                    <a
-                                        class="btn btn-primary w-100"
-                                        href="{{ route('reservas.create', [
+                        <a
+                            class="btn btn-primary w-100"
+                            href="{{ route('reservas.create', [
                                             'habitacionId' => $habitacion->id,
                                             'entrada' => request('entrada'),
                                             'salida' => request('salida'),
-                                        ]) }}"
-                                    >
-                                        Reservar<span class="visually-hidden"> habitación {{ $habitacion->number }}</span>
-                                    </a>
-                                </div>
-                            </li>
-                        @endforeach
-                    </ul>
-                @endif
-            </section>
+                                        ]) }}">
+                            Reservar<span class="visually-hidden"> habitación {{ $habitacion->number }}</span>
+                        </a>
+                    </div>
+                </li>
+                @endforeach
+            </ul>
+            @endif
+        </section>
         @endisset
     </main>
 </body>
+
 </html>

@@ -4,19 +4,29 @@
 
 HostalManager utiliza MariaDB para gestionar las reservas de habitaciones. Las migraciones se encuentran en `aplicacion/database/migrations/`.
 
-El modelo de alojamiento comprende siete tablas. `establishments`, `room_types` y `rooms` describen el alojamiento disponible. `guests` y `reservations` registran quién se aloja, en qué habitación y durante qué fechas. `room_rates` contiene las tarifas por noche. La tabla `users` de Laravel se ha ampliado para vincular cada cuenta del personal con su establecimiento.
+El modelo de alojamiento comprende siete tablas:
+
+| Tabla | Finalidad |
+|---|---|
+| `establishments` | Identifica los establecimientos. |
+| `room_types` | Define los tipos de habitación y su capacidad en cada establecimiento. |
+| `rooms` | Identifica las habitaciones físicas y su estado operativo. |
+| `guests` | Guarda los datos de contacto facilitados por el huésped. |
+| `reservations` | Vincula al huésped con una habitación, unas fechas, un importe y un estado. |
+| `room_rates` | Define los precios por noche y sus periodos de vigencia. |
+| `users` | Vincula las cuentas del personal con su establecimiento y su rol. |
 
 ### Base de datos de pruebas
 
-HostalManager utiliza `laravel` durante el desarrollo y `testing` para las pruebas automáticas. Esta separación permite que los tests que usan `RefreshDatabase` reconstruyan las tablas de `testing` sin afectar a las reservas guardadas en `laravel`.
+HostalManager utiliza `laravel` durante el desarrollo y `testing` para las pruebas automáticas. Esta separación permite que los tests que usan `RefreshDatabase` preparen sus propias tablas y datos sin afectar a las reservas de desarrollo.
 
-En `aplicacion/phpunit.xml`, `DB_DATABASE` tiene el valor `testing`. Para comprobar qué base se abre realmente, `ConexionDePruebasTest` ejecuta `SELECT DATABASE()` y verifica que MariaDB devuelve `testing`. Este test es de solo lectura y puede ejecutarse por separado desde `aplicacion/`:
+En `aplicacion/phpunit.xml`, `DB_DATABASE` tiene el valor `testing`. Para comprobar qué base se abre realmente, `ConexionDePruebasTest` ejecuta `SELECT DATABASE()` y verifica que MariaDB devuelve `testing`. La prueba es de solo lectura y puede ejecutarse desde `aplicacion/`:
 
 ```bash
 ./vendor/bin/sail artisan test tests/Feature/ConexionDePruebasTest.php
 ```
 
-La comprobación pasó. Al ejecutar la misma consulta desde Tinker en el entorno de desarrollo, MariaDB devolvió `laravel`.
+Al ejecutar `SELECT DATABASE()` desde Tinker en el entorno de desarrollo, el resultado esperado es `laravel`.
 
 ## 2. Establecimientos, tipos de habitación y habitaciones
 
@@ -24,50 +34,63 @@ La comprobación pasó. Al ejecutar la misma consulta desde Tinker en el entorno
 |---|---|---|
 | `establishments` | Un establecimiento que ofrece alojamiento. | El `slug` es único. El teléfono, la dirección, la ciudad y el código postal son obligatorios. El correo electrónico es opcional. |
 | `room_types` | Una categoría de alojamiento de un establecimiento, como `Doble`. | `establishment_id` referencia a `establishments.id`. La capacidad se almacena como entero sin signo. La descripción es opcional y `active` vale verdadero por defecto. |
-| `rooms` | Una habitación física, como la `201` de Las Vegas. | `establishment_id` referencia a `establishments.id` y `room_type_id` a `room_types.id`. El número se almacena como texto, lo que permite conservar valores como `001` o `201A`. El estado operativo admite `active` y `maintenance`, con `active` como valor inicial. |
+| `rooms` | Una habitación física, como la `201` del Hotel Restaurante Las Vegas. | `establishment_id` referencia a `establishments.id` y `room_type_id` a `room_types.id`. El número se almacena como texto para conservar valores como `001` o `201A`. `operational_status` admite `active` y `maintenance`, con `active` como valor inicial. |
 
-Un tipo puede agrupar varias habitaciones físicas. La capacidad se define en el tipo y se comparte entre sus habitaciones. El estado operativo se guarda en cada habitación, de modo que recepción puede marcar la `201` en mantenimiento y seguir ofreciendo otras habitaciones del mismo tipo.
+Un tipo puede agrupar varias habitaciones físicas. La capacidad se define en el tipo y se comparte entre sus habitaciones. El estado operativo se guarda en cada habitación. Por ejemplo, recepción puede poner la `201` en mantenimiento y seguir ofreciendo otras habitaciones dobles.
 
 ### Unicidad por establecimiento
 
-La migración `2026_11_28_190152_enforce_room_integrity_constraints` aplica dos índices únicos compuestos. Cada índice exige que la combinación de sus dos columnas sea única.
+La migración `2026_11_28_190152_enforce_room_integrity_constraints` aplica dos índices únicos compuestos. En ambos casos, MariaDB comprueba la combinación de las dos columnas.
 
-| Tabla | Columnas del índice único | Regla que aplica MariaDB |
+| Tabla | Columnas del índice único | Regla |
 |---|---|---|
 | `rooms` | `establishment_id`, `number` | Cada número de habitación solo puede aparecer una vez dentro del mismo establecimiento. |
 | `room_types` | `establishment_id`, `name` | Cada nombre de tipo solo puede aparecer una vez dentro del mismo establecimiento. |
 
-Por ejemplo, Las Vegas y otro hostal pueden tener una habitación `201` y ofrecer un tipo `Doble`. Si se intenta registrar una segunda `201` en Las Vegas, MariaDB rechaza la operación porque se repetiría la pareja formada por el establecimiento y el número.
+Las Vegas y otro hostal pueden tener una habitación `201` y ofrecer un tipo `Doble`. Dentro de Las Vegas, MariaDB rechaza una segunda habitación `201` porque repetiría la combinación de establecimiento y número.
 
-Los seeders utilizan estas mismas parejas para localizar registros con `updateOrInsert()`. Los índices garantizan la unicidad también cuando los datos se insertan o actualizan desde el panel o directamente en MariaDB.
+Los seeders utilizan esas mismas parejas para localizar los registros con `updateOrInsert()`. Los índices también garantizan la unicidad en las escrituras realizadas directamente en MariaDB.
 
 ### Coherencia entre la habitación y su tipo
 
-Se conserva `rooms.establishment_id` para poder listar las habitaciones de un establecimiento sin consultar `room_types`. Las dos claves foráneas de `rooms` comprueban por separado que existen el establecimiento y el tipo. Por eso, el esquema actual permite asignar a una habitación del hotel A un tipo que pertenece al hotel B. En ese caso, la capacidad y las tarifas consultadas a través del tipo corresponderían al hotel B.
+`rooms.establishment_id` permite listar las habitaciones de un establecimiento sin consultar `room_types`. Las dos claves foráneas de `rooms` comprueban por separado que existen el establecimiento y el tipo. Por tanto, el esquema permite asignar a una habitación del hotel A un tipo que pertenece al hotel B. En ese caso, la capacidad y las tarifas consultadas a través del tipo corresponderían al hotel B.
 
-La decisión es controlar esta regla en Laravel. Al crear una habitación, cambiar su tipo o trasladarla de establecimiento, la aplicación deberá buscar el tipo por su `id` y por el `establishment_id` de la habitación. Si la consulta no devuelve una fila, deberá rechazar la operación. También deberá impedir el traslado de un tipo a otro establecimiento mientras tenga habitaciones asignadas.
+La validación prevista en Laravel consiste en buscar el tipo por su `id` y por el `establishment_id` de la habitación antes de crearla, cambiar su tipo o trasladarla. También queda pendiente impedir el traslado de un tipo a otro establecimiento mientras tenga habitaciones asignadas.
 
-Esta validación está pendiente de implementación. Para extender la garantía a las escrituras directas en MariaDB, se podría utilizar una clave foránea compuesta que vincule `(establishment_id, room_type_id)` de `rooms` con `(establishment_id, id)` de `room_types`.
+Para extender esta garantía a las escrituras directas en MariaDB, una opción sería vincular `(establishment_id, room_type_id)` de `rooms` con `(establishment_id, id)` de `room_types` mediante una clave foránea compuesta.
 
 ## 3. Huéspedes y reservas
 
-En el MVP, cada reserva web crea una ficha en `guests` con el nombre, los apellidos, el correo y el teléfono facilitados para esa estancia. `reservations.guest_id` enlaza la reserva con esa ficha. Si una persona vuelve a reservar, se crea otra ficha, aunque utilice el mismo correo. Así, cada reserva conserva los datos de contacto indicados al realizarla.
+En el flujo web del MVP, cada solicitud de reserva crea una ficha en `guests` con el nombre, los apellidos, el correo y el teléfono facilitados para esa estancia. Si una persona vuelve a reservar con el mismo correo, el formulario crea otra ficha. Por ejemplo, dos solicitudes para la habitación `201` pueden compartir `room_id` y tener distintos valores de `guest_id`.
 
-Cada fila de `reservations` vincula a un huésped con una habitación durante una estancia. Ambas tablas incluyen un identificador y marcas de creación y actualización.
+Cada fila de `reservations` representa una estancia solicitada para una habitación. La creación del huésped y de su reserva se agrupa en una transacción. Si la habitación deja de estar disponible antes de completar la solicitud, se deshacen ambas operaciones.
 
-| Dato de la reserva | Definición |
+| Columna de `reservations` | Definición |
 |---|---|
-| Huésped | `guest_id` referencia a `guests.id`. Si el huésped regresa, la nueva reserva puede utilizar la misma ficha. |
-| Habitación | `room_id` referencia a `rooms.id`. Una habitación puede aparecer en varias reservas a lo largo del tiempo. |
-| Fechas | `check_in` indica el día de llegada y `check_out` el de salida. La restricción `chk_reservations_dates` de MariaDB exige `check_out > check_in` al crear o actualizar una reserva. La estancia mínima es de una noche y la última noche ocupada es la anterior a `check_out`. |
-| Importe total | `total_price` guarda el precio acordado para la estancia como `DECIMAL(10, 2)`. |
-| Estado | `status` admite `pending` (pendiente), `confirmed` (confirmada) y `cancelled` (cancelada). Su valor por defecto es `pending`. |
+| `id` | Identificador de la reserva. Se utiliza como número de referencia para el huésped y recepción. |
+| `guest_id` | Clave foránea a `guests.id`. Identifica la ficha de contacto asociada a la solicitud. |
+| `room_id` | Clave foránea a `rooms.id`. Una habitación puede aparecer en varias reservas a lo largo del tiempo. |
+| `check_in` | Fecha de entrada. Es el primer día de la estancia. |
+| `check_out` | Fecha de salida. La última noche ocupada es la anterior a esta fecha. |
+| `status` | Admite `pending`, `confirmed` y `cancelled`. Su valor por defecto es `pending`. |
+| `confirmation_expires_at` | `TIMESTAMP NULL`. Guarda el instante límite para confirmar la solicitud. |
+| `confirmed_at` | `TIMESTAMP NULL`. Guarda el momento en que el huésped confirma la reserva. |
+| `total_price` | `DECIMAL(10, 2)`. Guarda el importe calculado para la estancia al crear la solicitud. |
+| `created_at`, `updated_at` | Marcas de creación y última actualización del registro. |
 
-Si una huésped se aloja dos veces en la habitación `201`, se crean dos reservas con fechas distintas. Ambas conservan los mismos identificadores de huésped y habitación.
+La restricción `chk_reservations_dates` exige que `check_out > check_in` tanto al insertar como al actualizar una reserva. La estancia mínima es de una noche.
+
+### Plazo y fecha de confirmación
+
+La migración `2026_12_11_162013_add_confirmation_fields_to_reservations_table` incorpora `confirmation_expires_at` y `confirmed_at`. Ambas columnas admiten `NULL` para conservar las reservas anteriores a la migración. Una reserva antigua con `status = 'confirmed'` sigue siendo válida aunque se desconozca el momento exacto de su confirmación.
+
+En las nuevas solicitudes web, `ReservationService::crear()` asigna siempre el plazo de confirmación. Si la reserva se crea a las 18:00, queda en `pending`, con `confirmation_expires_at` a las 18:10 y `confirmed_at` a `NULL`. El enlace del correo utiliza esa misma fecha límite.
+
+Si el huésped confirma a las 18:04, `status` pasa a `confirmed` y `confirmed_at` guarda las 18:04. La fecha límite original se conserva. Si recepción cancela la reserva más tarde, `updated_at` refleja la cancelación y `confirmed_at` permite consultar cuándo se había confirmado.
 
 ### Política de borrado
 
-Las claves foráneas del modelo aplican `ON DELETE RESTRICT`. MariaDB rechaza el borrado de una fila mientras otra la referencie. Cancelar una reserva cambia su estado a `cancelled` y conserva sus vínculos con el huésped y la habitación.
+Las claves foráneas restringen el borrado de registros que tienen dependencias. Cancelar una reserva cambia su estado a `cancelled` y conserva sus vínculos con el huésped y la habitación.
 
 | Registro que se intenta eliminar | Dependencias que impiden el borrado |
 |---|---|
@@ -78,37 +101,72 @@ Las claves foráneas del modelo aplican `ON DELETE RESTRICT`. MariaDB rechaza el
 
 ## 4. Tarifas por tipo de habitación
 
-Cada fila de `room_rates` define una tarifa para un tipo de habitación. `room_type_id` referencia a `room_types.id`, `price_per_night` almacena el precio por noche como `DECIMAL(10, 2)` y los campos `valid_from` y `valid_until` delimitan el periodo de vigencia. La tabla incluye un identificador y marcas de creación y actualización.
+Cada fila de `room_rates` define el precio por noche de un tipo de habitación durante un periodo. `room_type_id` referencia a `room_types.id`, `price_per_night` utiliza `DECIMAL(10, 2)` y `valid_from` y `valid_until` delimitan la vigencia. La tabla incluye un identificador y marcas de creación y actualización.
 
-`reservations.total_price` conserva el importe acordado con el huésped. Una actualización posterior de `room_rates` no modifica el importe guardado en una reserva existente.
+`ReservationPriceCalculator` calcula el importe noche a noche. El día de entrada se incluye y el de salida se excluye. Para cada noche debe existir exactamente una tarifa del tipo de habitación que cumpla `valid_from <= fecha <= valid_until`. Ambos extremos del periodo de la tarifa son inclusivos.
 
-`ReservationPriceCalculator` calcula el importe noche a noche, desde el día de entrada hasta la noche anterior a la salida. Para cada noche busca las tarifas del tipo de habitación cuya vigencia incluya esa fecha. Tanto `valid_from` como `valid_until` son inclusivos.
+Si falta una tarifa o coinciden varias para la misma noche, el cálculo se interrumpe. La búsqueda omite esa habitación y, si el huésped ya tenía abierto el formulario, la aplicación impide registrar la solicitud.
 
-Cada noche debe tener exactamente una tarifa aplicable. Si falta una tarifa o coinciden varias para la misma noche, el cálculo se interrumpe. En ese caso, la búsqueda omite la habitación y, si el huésped ya tenía abierto el formulario, la aplicación impide confirmar la reserva.
+Una estancia del 30 de junio al 3 de julio comprende las noches del 30 de junio, el 1 de julio y el 2 de julio. Si el precio cambia el 1 de julio, se cobra una noche al precio anterior y dos al nuevo.
 
-Si la tarifa cambia durante la estancia, cada noche se cobra al precio que le corresponde. Por ejemplo, una reserva con entrada el 30 de junio y salida el 3 de julio incluye tres noches. Si el precio cambia el 1 de julio, se cobra una noche al precio anterior y dos al nuevo.
-
-Al confirmar la reserva, `ReservationService` guarda la suma en `reservations.total_price`. Ese importe se conserva aunque el establecimiento modifique sus tarifas más adelante.
+`ReservationService::crear()` guarda la suma en `reservations.total_price` al crear la reserva pendiente. La confirmación por correo conserva ese importe. Los cambios posteriores en `room_rates` se aplican a los nuevos cálculos.
 
 ## 5. Personal del establecimiento
 
-La tabla `users` contiene las cuentas del personal. Cada cuenta pertenece a un establecimiento mediante la clave foránea obligatoria `establishment_id`, que referencia a `establishments.id`. El campo `role` admite `admin` y `staff`. Las cuentas nuevas reciben `staff` por defecto.
+Cada cuenta de `users` pertenece a un establecimiento mediante la clave foránea obligatoria `establishment_id`, que referencia a `establishments.id`. El campo `role` admite `admin` y `staff`. Las cuentas nuevas reciben `staff` por defecto.
 
-## 6. Disponibilidad y confirmación
+En el panel de recepción, el establecimiento de una reserva se obtiene a través de su habitación. Las consultas y las operaciones de cancelación utilizan `rooms.establishment_id` para limitar el acceso al establecimiento de la cuenta autenticada.
 
-Para ofrecer una habitación, su estado operativo debe ser `active` y debe estar disponible durante todas las noches solicitadas. Según la regla acordada, las reservas `pending` y `confirmed` bloquean esas noches. Una reserva `cancelled` deja de bloquearlas y se conserva en el historial.
+## 6. Disponibilidad, confirmación y caducidad
 
-Por ejemplo, una estancia del 10 al 12 ocupa las noches del 10 y del 11. Otra reserva puede comenzar el día 12 en la misma habitación, siempre que esté operativa y disponible para las noches de la nueva estancia.
+### Fechas que se solapan
 
-Las reservas realizadas desde la web se confirman automáticamente. Antes de guardar la reserva, la aplicación comprueba que la habitación está activa, que no hay reservas `pending` o `confirmed` que se solapen con la estancia y que cada noche tiene una única tarifa aplicable. Si se cumplen estas condiciones, `ReservationService::crear()` guarda la reserva con estado `confirmed` y con el precio total calculado.
+Dos estancias de la misma habitación se solapan cuando se cumplen las dos condiciones siguientes:
 
-La columna `reservations.status` conserva `pending` como valor por defecto para las inserciones que omitan el estado. En el flujo web del MVP, el huésped recibe la confirmación al completar la reserva, sin intervención de recepción.
+```sql
+check_out > entrada_solicitada
+AND check_in < salida_solicitada
+```
+
+Una estancia del 10 al 12 ocupa las noches del 10 y del 11. Otra puede comenzar el día 12 en esa misma habitación. Para ofrecerla, la habitación debe estar operativa, tener tarifa para todas las noches y carecer de reservas que bloqueen el periodo solicitado.
+
+### Estados que bloquean la habitación
+
+| Estado en MariaDB | Condición en el momento de la consulta | Estado mostrado en recepción | ¿Bloquea las fechas solapadas? |
+|---|---|---|---|
+| `pending` | La hora actual es anterior a `confirmation_expires_at` | Pendiente | Sí |
+| `pending` | La hora actual es igual o posterior a `confirmation_expires_at` | Caducada | No |
+| `confirmed` | Cualquier valor de las fechas de confirmación | Confirmada | Sí |
+| `cancelled` | Cualquier valor de las fechas de confirmación | Cancelada | No |
+
+«Caducada» es un estado derivado. La fila permanece en `pending` y la aplicación compara la hora actual con el vencimiento guardado. Si el plazo termina a las 18:10:00, en ese mismo segundo la solicitud deja de admitir confirmación y de bloquear la habitación. La liberación funciona sin una tarea periódica de actualización.
+
+### Creación y confirmación de una solicitud
+
+1. `ReservationService::crear()` bloquea la fila de la habitación mediante `lockForUpdate()` dentro de una transacción. Comprueba el estado operativo y los solapamientos antes de calcular el precio e insertar la reserva pendiente.
+2. Una vez guardados el huésped y la reserva, la aplicación envía el enlace temporal firmado al correo facilitado. El identificador de la reserva y `confirmation_expires_at` permiten generar el enlace sin almacenar un token adicional en la tabla.
+3. Al abrir el enlace con `GET`, el huésped consulta el resumen. Al pulsar «Confirmar reserva», se envía un `POST` y se vuelve a comprobar la vigencia de la solicitud.
+4. `ReservationService::confirmar()` actualiza la fila únicamente si sigue en `pending` y `confirmation_expires_at` es posterior a la hora actual. En esa misma operación asigna `status = 'confirmed'` y registra `confirmed_at`. Repetir la petición conserva la hora de la primera confirmación.
+
+Si el servidor de correo rechaza el envío con una respuesta SMTP `5xx`, la aplicación cambia la reserva a `cancelled` siempre que siga pendiente. La habitación vuelve a estar disponible inmediatamente para esas fechas, siempre que cumpla las demás condiciones. Si se pierde la respuesta del servidor y el resultado del envío es incierto, la solicitud conserva su plazo original. Así, un enlace que haya llegado al huésped sigue siendo utilizable hasta su vencimiento.
+
+### Hora de reintento en la búsqueda
+
+Cuando una búsqueda queda sin resultados, la aplicación puede indicar a partir de qué hora conviene volver a consultar. Para calcularla considera habitaciones activas, con tarifa para toda la estancia y cuyo único impedimento sean solicitudes pendientes vigentes.
+
+Si varias solicitudes pendientes bloquean distintas noches de una misma habitación, se toma **la última caducidad de esa habitación**. Si hay varias habitaciones candidatas, se muestra **la primera de esas horas**. La hora es orientativa porque cualquiera de los huéspedes podría confirmar antes de que venza su plazo.
+
+### Efectos en recepción y mantenimiento
+
+Recepción puede cancelar una reserva confirmada o una solicitud pendiente vigente de su establecimiento. Si el plazo vence con el panel abierto, el servidor rechaza la cancelación. Al volver a cargar la tarjeta, la solicitud figura como «Caducada».
+
+Recepción también puede pasar una habitación a `maintenance`. El cambio se guarda y el panel muestra un aviso cuando existe una reserva en curso o futura con `check_out` posterior al día actual que esté confirmada o pendiente dentro de plazo. Una solicitud caducada deja de producir ese aviso. Las reservas existentes conservan la habitación que tenían asignada.
 
 ## 7. Decisiones y comprobaciones pendientes
 
-| Cuestión | Qué queda por resolver |
+| Cuestión | Situación actual y decisión pendiente |
 |---|---|
-| Alta y edición de tarifas | Queda pendiente decidir si se impedirá guardar periodos solapados para un mismo tipo de habitación. Actualmente, si dos tarifas cubren la misma noche, el cálculo de la estancia se interrumpe. |
-| Tarifa sin fecha de fin | Decidir si se permitirá `valid_until = NULL` para representar vigencia indefinida y cómo se cerrará ese periodo al entrar en vigor otra tarifa. |
-| Mantenimiento con reservas futuras | Definir cómo debe actuar recepción si una habitación que se quiere marcar en mantenimiento ya tiene reservas confirmadas y si es necesario reasignarlas antes del cambio. |
-
+| Coherencia entre habitación y tipo | Las claves foráneas comprueban la existencia de ambos registros. Queda por implementar la validación que exige que pertenezcan al mismo establecimiento al crear, editar o trasladar habitaciones y tipos. |
+| Alta y edición de tarifas | El calculador detecta si dos tarifas cubren la misma noche. Queda por decidir si también se impedirá guardar periodos solapados para un mismo tipo de habitación. |
+| Tarifa sin fecha de fin | Queda por decidir si se admitirá `valid_until = NULL` para representar una tarifa indefinida y cómo se cerrará su vigencia al introducir otra. |
+| Reasignación por mantenimiento | El panel permite cambiar el estado operativo y avisa si hay reservas afectadas. Queda por definir cómo debe gestionarse una posible reasignación de habitación. |

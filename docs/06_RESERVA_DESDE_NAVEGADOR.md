@@ -1,6 +1,15 @@
 # Reserva de una habitación desde el navegador
 
-## 1. Selección de la habitación y precio
+El huésped puede solicitar una habitación sin crear una cuenta. Al enviar el formulario, HostalManager guarda una reserva `pending` y bloquea la habitación durante diez minutos para las fechas elegidas. El huésped recibe un correo, revisa los datos de la estancia y pulsa **Confirmar reserva** para completar la operación.
+
+| Acción del huésped | Petición | Resultado |
+|---|---|---|
+| Seleccionar **Reservar** en la búsqueda | `GET /habitaciones/{habitacionId}/reservar` | Se muestra el formulario con la habitación, las fechas y el precio. |
+| Enviar los datos del huésped | `POST /habitaciones/{habitacionId}/reservar` | Se crea la solicitud pendiente y se envía el correo. |
+| Abrir **Revisar mi reserva** desde el correo | `GET /reservas/{reservaId}/confirmar` | Se muestra el resumen. La reserva sigue pendiente. |
+| Pulsar **Confirmar reserva** | `POST /reservas/{reservaId}/confirmar` | Si la solicitud sigue pendiente y vigente, pasa a `confirmed`. |
+
+## 1. Selección de la habitación y consulta del precio
 
 Desde la [consulta de disponibilidad](05_CONSULTA_DE_DISPONIBILIDAD.md), el enlace **Reservar** abre el formulario de la habitación elegida y conserva las fechas de entrada y salida. Por ejemplo, al seleccionar la habitación 201 del 17 al 19 de diciembre de 2026, el navegador abre esta dirección:
 
@@ -8,176 +17,167 @@ Desde la [consulta de disponibilidad](05_CONSULTA_DE_DISPONIBILIDAD.md), el enla
 /habitaciones/1/reservar?entrada=2026-12-17&salida=2026-12-19
 ```
 
-El `1` de la ruta es el ID interno de la habitación. Antes de calcular el precio, `ReservaController::create()` comprueba que la entrada sea hoy o posterior y que la salida sea posterior a la entrada. Si se abre un enlace guardado cuya entrada ya ha pasado, el navegador vuelve a disponibilidad. El formulario de búsqueda conserva ambas fechas y muestra «La fecha de entrada debe ser hoy o posterior.».
+El `1` de la ruta es el identificador interno de la habitación. El `201` es el número que ve el huésped. Antes de mostrar el formulario, `ReservaController::create()` comprueba las fechas, localiza la habitación dentro del Hotel Restaurante Las Vegas, consulta su disponibilidad y calcula el precio.
 
-Si las fechas son válidas, `ReservaController::create()` busca la habitación en el Hotel Restaurante Las Vegas y comprueba su disponibilidad con `RoomAvailabilityService::estaDisponible()`. Esta comprobación también se realiza al abrir un enlace guardado. Si la habitación ya está ocupada para esas fechas, el navegador vuelve a la búsqueda con la misma entrada y salida y muestra «La habitación ya no está disponible para esas fechas.».
-
-Si la habitación está disponible, el controlador calcula el precio de la estancia con `ReservationPriceCalculator::calculate()`. Si alguna noche carece de tarifa o tiene varias tarifas vigentes, `create()` captura la `DomainException` y vuelve a la búsqueda con las fechas solicitadas y el aviso «No se puede calcular el precio de esta habitación para las fechas seleccionadas.».
-
-La vista muestra el número **201**, las fechas de la estancia y un total de **120,00 €** por dos noches a 60 €. El enlace **Volver a la búsqueda** permite regresar a la consulta con las mismas fechas.
-
-![Formulario de la habitación 201 con las fechas del 17 al 19 de diciembre, el precio de 120,00 € y los campos del huésped](capturas/reservas/reservas-1.png "Habitación, fechas, precio y datos del huésped")
-
-
-### Apertura del enlace de reserva
-
-Al abrir el enlace de reserva, `ReservaController::create()` valida las fechas, localiza la habitación en el establecimiento y consulta su disponibilidad mediante `RoomAvailabilityService::estaDisponible()`.
-
-Si la habitación está ocupada, el sistema vuelve a la búsqueda con las mismas fechas y muestra el aviso «La habitación ya no está disponible para esas fechas.». Si está disponible, calcula el precio y, cuando hay tarifa para toda la estancia, muestra el formulario con el total.
-
-Al confirmar la reserva se comprueba de nuevo la disponibilidad, ya que otra persona podría haber reservado la habitación mientras el huésped rellenaba el formulario.
-
-## 2. Datos del huésped y confirmación
-
-El huésped introduce su nombre, apellidos, correo electrónico y teléfono. Al pulsar **Confirmar reserva**, el formulario envía una petición `POST` a `/habitaciones/{habitacionId}/reservar`. La ruta `reservas.store` dirige el envío a `ReservaController::store()`.
-
-El formulario incluye el token de Laravel mediante `@csrf` y envía la entrada y la salida en dos campos ocultos. Al pulsar **Confirmar reserva**, `ReservaController::store()` valida los datos del huésped y vuelve a comprobar las fechas. La entrada debe ser hoy o posterior en el momento del envío y la salida debe ser posterior a la entrada. Así se cubre también el caso de un formulario que quedó abierto hasta el día siguiente.
-
-Si la entrada enviada ya ha pasado, el formulario muestra «La fecha de entrada debe ser hoy o posterior.» debajo del precio y conserva los datos del huésped. La validación ocurre antes de iniciar la transacción. Cuando los datos son válidos, el controlador comprueba que la habitación pertenezca al establecimiento y continúa con el guardado.
-
-### Si falla la validación
-
-Si `ReservaController::store()` rechaza algún dato del envío, Laravel vuelve al formulario antes de iniciar la transacción. En ese intento no se crea la ficha del huésped ni se guarda la reserva.
-
-La vista recupera con `old()` el nombre, los apellidos, el correo electrónico y el teléfono. Si uno de estos campos contiene un error, `@error` muestra el mensaje en español junto al campo correspondiente. Por ejemplo, si el correo tiene un formato inválido, aparece «Introduce un correo electrónico válido.» y el huésped puede corregirlo sin volver a rellenar los demás campos.
-
-Los errores de entrada o salida aparecen debajo del precio, junto al enlace **Corregir las fechas en la búsqueda**. El resumen de la estancia y los campos ocultos conservan las fechas con las que se calculó el precio mostrado.
-
-## 3. Guardado de la reserva
-
-El controlador inicia una transacción e inserta la ficha del huésped en `guests`. Con el ID obtenido, llama a `ReservationService::crear()` y le pasa también el ID de la habitación y las fechas validadas.
-
-El servicio bloquea la fila de la habitación y vuelve a comprobar su disponibilidad para las fechas recibidas en el envío. Si la habitación sigue disponible, calcula de nuevo el importe con las tarifas vigentes para cada noche. Cuando el cálculo se completa, guarda la reserva con estado `confirmed` y el importe recién calculado en `total_price`. Las reglas se detallan en [Lógica de reservas](04_LOGICA_DE_RESERVAS.md).
-
-Si falla el cálculo porque falta una tarifa o coinciden varias para una noche, la excepción interrumpe la operación antes de insertar la reserva. La transacción del controlador revierte el alta del huésped. `ReservaController::store()` captura la `DomainException` fuera de la transacción y devuelve al usuario a la consulta de disponibilidad con las fechas enviadas y el mismo aviso de precio que al abrir el formulario.
-
-Tras la confirmación, el navegador vuelve a la página de disponibilidad y muestra el número de reserva generado. En la prueba del **17 al 19 de diciembre**, al repetir la búsqueda para esas fechas, la habitación 201 dejó de aparecer entre los resultados.
-
-![Página de disponibilidad con el mensaje de confirmación y el número de reserva generado](capturas/reservas/reservas-2.png "Confirmación de la reserva")
-
-## 4. Prueba con dos pestañas
-
-Se abrió el formulario de la habitación **201** del **19 al 21 de diciembre de 2026** en dos pestañas mientras seguía libre. En cada pestaña se introdujeron los datos de un huésped de prueba distinto.
-
-| Acción | Resultado observado |
+| Situación al abrir el enlace | Respuesta de la aplicación |
 |---|---|
-| Confirmar desde la primera pestaña. | La aplicación guardó la reserva y mostró su número. |
-| Confirmar desde la segunda pestaña sin recargarla. | La aplicación volvió a la búsqueda con las fechas seleccionadas y mostró «La habitación ya no está disponible para esas fechas.». |
+| La entrada ya ha pasado | Vuelve a disponibilidad con las fechas introducidas y muestra «La fecha de entrada debe ser hoy o posterior.». |
+| La habitación ya está ocupada o en mantenimiento | Vuelve a la búsqueda con las mismas fechas y muestra «La habitación ya no está disponible para esas fechas.». |
+| Falta una tarifa o coinciden varias para alguna noche | Vuelve a la búsqueda con el aviso «No se puede calcular el precio de esta habitación para las fechas seleccionadas.». |
+| La habitación está disponible y todas las noches tienen una tarifa inequívoca | Muestra el formulario, las fechas y el total de la estancia. |
 
-![Aviso de habitación no disponible al enviar el formulario que seguía abierto en la segunda pestaña](capturas/reservas/reservas-3.png "Rechazo del segundo intento de reserva")
+En el ejemplo de la habitación 201, la entrada el día 17 y la salida el 19 comprenden dos noches. A 60 € por noche, el formulario muestra **120,00 €**. El enlace **Volver a la búsqueda** conserva las fechas seleccionadas.
 
-La comprobación posterior en Tinker devolvió **una sola reserva confirmada** para la habitación y las fechas de la prueba. La búsqueda en `guests` del correo utilizado exclusivamente en la segunda pestaña devolvió `false`. Al rechazarse el segundo intento, la transacción revirtió también el alta de ese huésped.
+![Ejemplo del formulario de la habitación 201 con las fechas, el precio de dos noches y los campos del huésped](capturas/reservas/reservas-1.png)
 
-## 5. Prueba con una noche sin tarifa
+## 2. Datos del huésped y validación del formulario
 
-Se utilizó la habitación **201** con entrada el **30/12/2026** y salida el **02/01/2027**. La tarifa del tipo Doble cubría las noches del 30 y del 31 de diciembre. Faltaba el precio de la noche del 1 de enero.
+El huésped introduce su nombre, apellidos, correo electrónico y teléfono. El formulario incluye la protección `@csrf` de Laravel y envía la entrada y la salida en campos ocultos. La ruta `reservas.store` dirige la petición a `ReservaController::store()`.
 
-| Acción | Resultado observado |
+El controlador vuelve a validar los datos al recibir el envío. La entrada debe ser hoy o posterior y la salida debe ser posterior a la entrada. Esta segunda validación cubre, por ejemplo, un formulario que se abrió un día y se envió al siguiente.
+
+Si falla la validación, Laravel vuelve al formulario antes de crear el huésped o la reserva. La vista recupera con `old()` el nombre, los apellidos, el correo y el teléfono. Los errores se muestran en español junto al campo correspondiente. Por ejemplo, un correo con formato incorrecto produce el mensaje «Introduce un correo electrónico válido.».
+
+Los errores de entrada o salida aparecen debajo del precio. El enlace **Corregir las fechas en la búsqueda** permite elegir otra estancia y consultar de nuevo su importe.
+
+### Límite de solicitudes
+
+La ruta `POST /habitaciones/{habitacionId}/reservar` utiliza el middleware `throttle:5,1,reservas`. Para visitantes sin autenticar, permite cinco solicitudes por minuto por dirección IP. Los envíos con errores de validación también consumen intentos. Al superar el límite, Laravel devuelve `429 Too Many Requests`.
+
+El límite afecta al envío de la solicitud. El huésped puede seguir consultando la disponibilidad y abriendo los formularios de las habitaciones.
+
+### Verificación con Cloudflare Turnstile
+
+Cuando Turnstile está activo, el navegador envía el token en el campo `cf-turnstile-response`. `TurnstileService::verificar()` lo valida con Cloudflare antes de iniciar la transacción. La petición tiene un tiempo máximo de espera de cinco segundos.
+
+| Situación | Resultado |
 |---|---|
-| Abrir directamente `/habitaciones/1/reservar?entrada=2026-12-30&salida=2027-01-02`. | La aplicación volvió a disponibilidad con las fechas del enlace y mostró «No se puede calcular el precio de esta habitación para las fechas seleccionadas.». |
-| Abrir el formulario para el 22–24 de diciembre, cambiar en el inspector los campos ocultos `entrada` y `salida` a `2026-12-30` y `2027-01-02`, completar los datos del huésped y pulsar **Confirmar reserva**. | La aplicación volvió a disponibilidad con las fechas enviadas y mostró el mismo aviso. |
+| Verificación satisfactoria | Continúa la solicitud. |
+| Token ausente o rechazado | El formulario muestra el error y permite repetir el intento. |
+| Fallo de conexión o respuesta HTTP fallida | Se informa al huésped de la incidencia. El proceso se interrumpe antes de guardar datos o enviar el correo. |
+| Turnstile desactivado en `local` o `testing` | La aplicación permite continuar sin consultar a Cloudflare. Esta configuración facilita la demostración local sin Internet. |
 
-Después del envío, se hicieron dos consultas en Tinker. La primera devolvió **cero huéspedes** con el correo utilizado en la prueba. La segunda devolvió **cero reservas** para la habitación 201 del Hotel Restaurante Las Vegas con esa entrada y esa salida.
+La configuración del entorno se describe en [Instalación y entorno](01_INSTALACION_Y_ENTORNO.md).
 
-## 6. Prueba automática de confirmación de reserva
+## 3. Creación de la solicitud pendiente
 
-La prueba `tests/Feature/ReservaDesdeNavegadorTest.php` reproduce las dos peticiones del formulario con una habitación libre y una tarifa de 60,00 € por noche. Utiliza la base de datos de pruebas y calcula las fechas en cada ejecución.
+Una vez validados los datos y la habitación, `ReservaController::store()` inicia una transacción. Inserta la ficha del huésped en `guests` y llama a `ReservationService::crear()` con el identificador del huésped, la habitación y las fechas.
 
-| Petición | Comportamiento que se comprueba |
+El servicio bloquea la fila de la habitación mediante `lockForUpdate()` y vuelve a comprobar su disponibilidad. Esta comprobación es necesaria porque otra persona puede haber solicitado la misma habitación mientras el formulario estaba abierto. También vuelve a calcular el precio con las tarifas aplicables a cada noche.
+
+Si la operación se completa, se guardan los siguientes valores:
+
+| Campo | Valor al enviar el formulario |
 |---|---|
-| `GET /habitaciones/{habitacionId}/reservar` | El formulario se abre y la vista recibe un total de 120,00 € para dos noches. |
-| `POST /habitaciones/{habitacionId}/reservar` | Se guardan los datos del huésped y una reserva vinculada a su ficha y a la habitación elegida, con la entrada y la salida solicitadas, el estado `confirmed` y un `total_price` de 120,00 €. |
-| Respuesta al envío | Laravel redirige a la consulta de disponibilidad y el mensaje de confirmación incluye el identificador de la reserva guardada. |
+| `status` | `pending` |
+| `confirmation_expires_at` | Diez minutos después de la creación de la solicitud |
+| `confirmed_at` | `NULL` |
+| `total_price` | Importe calculado para toda la estancia |
 
-Para ejecutar únicamente esta prueba desde `aplicacion/`:
+Si la habitación deja de estar disponible o el precio ya no puede calcularse, la transacción revierte también la creación del huésped. El navegador vuelve a disponibilidad con las fechas enviadas y el aviso correspondiente.
+
+Una solicitud pendiente y vigente ya bloquea la habitación para estancias solapadas. El plazo comienza **cuando se crea la reserva**. Si se registra a las 18:00 y el correo sale a las 18:01, la hora límite sigue siendo las 18:10.
+
+## 4. Correo, revisión y confirmación
+
+Una vez completada la transacción, el controlador envía `ConfirmacionReservaMail` a la dirección indicada por el huésped. El correo contiene el número de la solicitud y el enlace **Revisar mi reserva**. Laravel genera la URL temporal firmada con el identificador de la reserva y la fecha `confirmation_expires_at` que ya está guardada.
+
+Cuando el envío se completa, el navegador vuelve a disponibilidad y muestra:
+
+> Hemos recibido tu solicitud de reserva. Dispones de 10 minutos para confirmarla mediante el enlace enviado a tu correo electrónico.
+
+### Qué ocurre al abrir el enlace
+
+`ConfirmacionReservaController::show()` muestra el número de reserva, la habitación, las fechas y el precio guardado. Abrir la página permite revisar esos datos. El botón **Confirmar reserva** aparece mientras la solicitud sigue en `pending` y su plazo continúa vigente.
+
+Al pulsarlo, el formulario envía un `POST` a la misma URL firmada e incluye `@csrf`. `ReservationService::confirmar()` comprueba en la propia actualización que la reserva sigue pendiente y que su caducidad es posterior a la hora actual. Si actualiza la fila, guarda `status = 'confirmed'` y registra el instante en `confirmed_at`.
+
+El navegador vuelve entonces a disponibilidad con el mensaje **«Reserva confirmada. Número de reserva: …»**. El precio se conserva tal como se calculó al crear la solicitud.
+
+### Caducidad y segundo intento
+
+| Situación | Resultado |
+|---|---|
+| El huésped confirma dentro del plazo | La reserva pasa a `confirmed` y se registra la hora de confirmación. |
+| Vuelve a pulsar desde otra pestaña mientras el enlace sigue vigente | El controlador muestra un aviso y se conserva la hora de la primera confirmación. |
+| Abre el enlace a tiempo y pulsa el botón después del vencimiento | El middleware `signed` devuelve un `403`. La página explica que el enlace ha caducado o no es válido y permite consultar la disponibilidad. |
+| Intenta confirmar en el instante exacto del vencimiento | El servicio rechaza la actualización. Si la hora límite es 18:10:00, a las 18:10:00 la solicitud ya ha caducado. |
+| Deja transcurrir el plazo sin confirmar | La fila conserva `pending`, recepción la ve como «Caducada» y deja de bloquear la habitación. |
+
+### Incidencias en el envío del correo
+
+El correo se envía después de guardar la solicitud. Por ello, un fallo en ese momento requiere decidir qué ocurre con la habitación que acaba de quedar bloqueada.
+
+| Resultado del envío | Comportamiento |
+|---|---|
+| Se pierde la respuesta del servidor y no puede verificarse el envío | El huésped recibe un aviso. La reserva conserva su plazo original para que pueda usar el enlace si llega a recibirlo. |
+| El servidor devuelve un rechazo SMTP permanente `5xx` | Si la solicitud sigue pendiente, pasa a `cancelled` y deja de bloquear la habitación inmediatamente. El huésped vuelve a la búsqueda con las fechas conservadas y un aviso. |
+
+Las reglas de concurrencia, disponibilidad, precio y cambio de estado se detallan en [Lógica de reservas](04_LOGICA_DE_RESERVAS.md).
+
+## 5. Comprobaciones manuales
+
+### Recorrido completo con Mailpit · Reserva n.º 18
+
+La reserva n.º `18` permitió comprobar el recorrido desde el formulario hasta la confirmación en el entorno local.
+
+| Paso | Resultado observado |
+|---|---|
+| Enviar el formulario con los datos del huésped | La aplicación indicó que la solicitud estaba pendiente de confirmación. |
+| Abrir el correo capturado en Mailpit | El asunto hacía referencia a la reserva n.º 18 y el mensaje incluía **Revisar mi reserva**. |
+| Abrir el enlace | El número de reserva, la habitación, las fechas y el precio coincidían con la solicitud. |
+| Pulsar **Confirmar reserva** dentro del plazo | El navegador volvió a disponibilidad y mostró la confirmación de la reserva n.º 18. |
+
+![Aviso de solicitud pendiente con el plazo de diez minutos para confirmar](capturas/reservas/reservas-4-solicitud-pendiente.png)
+
+![Correo abierto en Mailpit con el número de reserva y el enlace Revisar mi reserva](capturas/reservas/reservas-5-correo-mailpit.png)
+
+![Resumen de la solicitud con la habitación, las fechas, el precio y el botón Confirmar reserva](capturas/reservas/reservas-6-revision-antes-de-confirmar.png)
+
+La siguiente captura histórica documenta el mensaje final con número de reserva. En el recorrido actual, ese mensaje aparece **después de pulsar el botón de confirmación de la página abierta desde el correo**.
+
+![Captura histórica del mensaje de reserva confirmada con su número de referencia](capturas/reservas/reservas-2.png)
+
+### Dos formularios abiertos para la misma habitación
+
+En la prueba histórica se abrió la habitación **201** del **19 al 21 de diciembre de 2026** en dos pestañas mientras seguía libre. Cada pestaña utilizó los datos de un huésped de prueba distinto.
+
+El primer envío guardó una reserva. Al enviar el segundo formulario sin recargar la página, la aplicación volvió a la búsqueda con las fechas seleccionadas y mostró **«La habitación ya no está disponible para esas fechas.»**. La comprobación posterior en Tinker encontró una sola reserva para la estancia y ningún huésped con el correo utilizado exclusivamente en el segundo intento.
+
+En aquella versión, el primer envío confirmaba la reserva directamente. En el flujo actual, la primera solicitud ya bloquea esas fechas mientras esté `pending` y vigente. La comprobación de disponibilidad al enviar el segundo formulario sigue siendo necesaria.
+
+![Aviso de habitación no disponible al enviar el formulario de la segunda pestaña](capturas/reservas/reservas-3.png)
+
+### Estancia con una noche sin tarifa
+
+Se utilizó la habitación **201**, con entrada el **30/12/2026** y salida el **02/01/2027**. La tarifa del tipo Doble cubría las noches del 30 y del 31 de diciembre. Faltaba el precio de la noche del 1 de enero.
+
+| Comprobación | Resultado observado |
+|---|---|
+| Abrir directamente `/habitaciones/1/reservar?entrada=2026-12-30&salida=2027-01-02` | La aplicación volvió a disponibilidad con las fechas del enlace y el aviso «No se puede calcular el precio de esta habitación para las fechas seleccionadas.». |
+| Enviar desde un formulario ya abierto la estancia del 30 de diciembre al 2 de enero | El servidor volvió a calcular el importe, detectó la noche sin tarifa y devolvió el mismo aviso. |
+
+Tras el intento de envío, las consultas en Tinker devolvieron **cero huéspedes** con el correo de la prueba y **cero reservas** para esa habitación y esas fechas.
+
+## 6. Pruebas automáticas
+
+Las pruebas de navegador utilizan la base de datos `testing`. Las llamadas a Cloudflare y el envío de correo se simulan cuando corresponde. La recepción y el contenido del correo real de desarrollo se comprobaron por separado con Mailpit.
+
+| Clase de prueba | Comportamiento verificado |
+|---|---|
+| `AccesoReservaHabitacionOcupadaTest` | Un enlace a una habitación ya ocupada devuelve al huésped a la búsqueda con un aviso. |
+| `LimiteIntentosReservaTest` | En la prueba con solicitudes vacías, las cinco primeras reciben `422` y la sexta recibe `429`. |
+| `ReservaDesdeNavegadorTest` | Una estancia de dos noches a 60 € genera una solicitud `pending` de 120 €, con caducidad a los diez minutos y un único correo para el huésped correcto. |
+| `ReservaDesdeNavegadorTest` | Si falla la conexión con Turnstile, el formulario conserva los datos y no se crean huésped, reserva ni correo. |
+| `ReservaDesdeNavegadorTest` | Un fallo incierto de correo conserva la solicitud. Un rechazo SMTP `550` la cancela y la habitación vuelve a estar disponible antes del vencimiento. |
+| `ConfirmacionReservaTest` | Abrir el enlace muestra el resumen y conserva `pending`. Pulsar el botón dentro del plazo confirma la reserva. Repetir la petición conserva la primera hora de confirmación. |
+| `ConfirmacionReservaTest` | Una página abierta antes del vencimiento devuelve `403` si el huésped pulsa después. En el instante exacto de caducidad, el servicio rechaza la confirmación. |
+
+Para ejecutar desde `aplicacion/` las pruebas de solicitud y confirmación:
 
 ```bash
-./vendor/bin/sail artisan test tests/Feature/ReservaDesdeNavegadorTest.php
+./vendor/bin/sail artisan test --filter=ReservaDesdeNavegadorTest
+./vendor/bin/sail artisan test --filter=ConfirmacionReservaTest
 ```
 
-## Limitación de solicitudes de reserva
-
-El envío del formulario de reserva está protegido mediante el middleware `throttle` de Laravel, configurado en `aplicacion/routes/web.php`.
-
-```php
-Route::post('/habitaciones/{habitacionId}/reservar', [ReservaController::class, 'store'])
-    ->middleware('throttle:5,1,reservas')
-    ->whereNumber('habitacionId')
-    ->name('reservas.store');
-```
-
-La configuración establece los siguientes parámetros:
-
-| Parámetro | Valor |
-|---|---|
-| Solicitudes máximas | 5 |
-| Intervalo de tiempo | 1 minuto |
-| Identificador para visitantes sin autenticar | Dirección IP |
-| Prefijo del contador | `reservas` |
-| Respuesta al superar el límite | HTTP `429 Too Many Requests` |
-
-El límite se aplica exclusivamente al envío del formulario de reserva. El huésped puede continuar consultando la disponibilidad y accediendo a los formularios de las habitaciones.
-
-Las solicitudes que contienen datos incorrectos también consumen intentos.
-
-### Prueba automática
-
-El archivo `aplicacion/tests/Feature/LimiteIntentosReservaTest.php` comprueba que las cinco primeras solicitudes con datos vacíos reciben una respuesta HTTP `422` y que la sexta recibe una respuesta HTTP `429`.
-
-La prueba puede ejecutarse individualmente desde `aplicacion/`:
-
-```bash
-sail artisan test --filter=LimiteIntentosReservaTest
-```
-
-## Verificación mediante Cloudflare Turnstile
-
-El formulario de reserva incorpora Cloudflare Turnstile como medida complementaria a la limitación de solicitudes.
-
-El componente se encuentra en `resources/views/reservas/create.blade.php`, entre el resumen de la estancia y el botón de confirmación.
-
-### Funcionamiento
-
-1. El huésped cumplimenta el formulario de reserva.
-2. Cloudflare realiza la verificación y genera un token temporal.
-3. El navegador envía el token junto con los datos del huésped mediante el campo `cf-turnstile-response`.
-4. Laravel valida los datos recibidos y consulta la API de Cloudflare.
-5. Si la verificación es satisfactoria, continúa el proceso de reserva.
-
-### Servicio de verificación
-
-El servicio `App\Services\TurnstileService` centraliza la comunicación con Cloudflare mediante el cliente HTTP de Laravel.
-
-| Método | Responsabilidad |
-|---|---|
-| `estaActivo()` | Determina si debe aplicarse la verificación según el entorno y la configuración. |
-| `verificar()` | Envía el token a Cloudflare y comprueba la respuesta recibida. |
-
-La petición HTTP tiene un tiempo máximo de espera de cinco segundos. La verificación se realiza antes de iniciar la transacción que registra al huésped y la reserva.
-
-### Gestión de errores
-
-| Situación | Comportamiento |
-|---|---|
-| Token ausente | Se solicita completar la verificación. |
-| Token rechazado | Se muestra un mensaje de error y se permite repetir el intento. |
-| Fallo de conexión | Se informa al huésped de que no se ha podido contactar con el servicio. |
-| Respuesta HTTP fallida | Se informa de la indisponibilidad del servicio. |
-| Servicio desactivado en local | Se omite la verificación y se permite continuar con la reserva. |
-
-Cuando la verificación falla, el formulario conserva los datos introducidos por el huésped y se interrumpe el proceso antes de realizar inserciones en la base de datos.
-
-### Pruebas automáticas
-
-El archivo `aplicacion/tests/Feature/ReservaDesdeNavegadorTest.php` utiliza `Http::fake()` para simular la comunicación con Cloudflare.
-
-Se comprueban dos escenarios:
-
-- Confirmación de una reserva de dos noches con una verificación satisfactoria.
-- Interrupción de la reserva ante un fallo de conexión, comprobando el mensaje de error, la conservación del correo electrónico y la ausencia de nuevos huéspedes y reservas.
-
-Las pruebas pueden ejecutarse desde `aplicacion/`:
-
-```bash
-sail artisan test --filter=ReservaDesdeNavegadorTest
-```
+En la verificación del **12 de diciembre de 2026**, la batería completa de HostalManager finalizó con **24 pruebas superadas y 105 aserciones**.

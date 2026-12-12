@@ -54,12 +54,20 @@ class HabitacionController extends Controller
             ->with('confirmacion', "Estado actualizado para la habitación {$habitacion->number}.");
 
         if ($datos['operational_status'] === 'maintenance') {
+            $ahora = now();
+
             $hayReservas = DB::table('reservations')
                 ->where('room_id', $habitacion->id)
-                ->whereIn('status', ['pending', 'confirmed'])
-                ->where('check_out', '>', today()->toDateString())
+                ->where('check_out', '>', $ahora->toDateString())
+                ->where(function ($query) use ($ahora) {
+                    $query->where('status', 'confirmed')
+                        ->orWhere(function ($pendiente) use ($ahora) {
+                            $pendiente->where('status', 'pending')
+                                ->where('confirmation_expires_at', '>', $ahora);
+                        });
+                })
                 ->exists();
-
+                
             if ($hayReservas) {
                 $respuesta->with(
                     'aviso',

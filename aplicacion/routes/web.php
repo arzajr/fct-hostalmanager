@@ -5,6 +5,7 @@ use App\Http\Controllers\LoginController;
 use App\Http\Controllers\Panel\ReservaController as PanelReservaController;
 use App\Http\Controllers\ReservaController;
 use App\Http\Controllers\Panel\HabitacionController;
+use App\Http\Controllers\ConfirmacionReservaController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
@@ -22,6 +23,16 @@ Route::post('/habitaciones/{habitacionId}/reservar', [ReservaController::class, 
     ->middleware('throttle:5,1,reservas')
     ->whereNumber('habitacionId')
     ->name('reservas.store');
+
+Route::get('/reservas/{reservaId}/confirmar', [ConfirmacionReservaController::class, 'show'])
+    ->middleware('signed')
+    ->whereNumber('reservaId')
+    ->name('reservas.confirmacion.show');
+
+Route::post('/reservas/{reservaId}/confirmar', [ConfirmacionReservaController::class, 'confirmar'])
+    ->middleware('signed')
+    ->whereNumber('reservaId')
+    ->name('reservas.confirmacion.confirmar');
 
 Route::get('/login', [LoginController::class, 'create'])->name('login');
 

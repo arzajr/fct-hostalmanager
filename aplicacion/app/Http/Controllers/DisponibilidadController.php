@@ -32,16 +32,29 @@ class DisponibilidadController extends Controller
             $habitaciones = DB::table('rooms')
                 ->join('establishments', 'rooms.establishment_id', '=', 'establishments.id')
                 ->where('establishments.slug', 'hotel-restaurante-las-vegas')
+                ->where('rooms.operational_status', 'active')
                 ->orderBy('rooms.number')
                 ->get(['rooms.id', 'rooms.number', 'rooms.room_type_id']);
 
             $disponibles = [];
+            $reintentarDesde = null;
             $primeraNoche = new DateTimeImmutable($entrada);
             $fechaSalida = new DateTimeImmutable($salida);
 
             foreach ($habitaciones as $habitacion) {
-                if (! $disponibilidad->estaDisponible($habitacion->id, $entrada, $salida)) {
-                    continue;
+                $libre = $disponibilidad->estaDisponible($habitacion->id, $entrada, $salida);
+                $posibleLiberacion = null;
+
+                if (! $libre) {
+                    $posibleLiberacion = $disponibilidad->posibleLiberacionPorCaducidad(
+                        $habitacion->id,
+                        $entrada,
+                        $salida
+                    );
+
+                    if ($posibleLiberacion === null) {
+                        continue;
+                    }
                 }
 
                 try {
@@ -50,10 +63,17 @@ class DisponibilidadController extends Controller
                     continue;
                 }
 
-                $disponibles[] = $habitacion;
+                if ($libre) {
+                    $disponibles[] = $habitacion;
+                } elseif ($reintentarDesde === null || $posibleLiberacion < $reintentarDesde) {
+                    $reintentarDesde = $posibleLiberacion;
+                }
             }
 
-            return view('disponibilidad', ['disponibles' => $disponibles]);
+            return view('disponibilidad', [
+                'disponibles' => $disponibles,
+                'reintentarDesde' => $disponibles === [] ? $reintentarDesde : null,
+            ]);
         }
 
         return view('disponibilidad');

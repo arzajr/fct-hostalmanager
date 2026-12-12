@@ -36,6 +36,7 @@ class ReservaController extends Controller
     public function cancelar(Request $request, int $reservaId): RedirectResponse
     {
         $establecimientoId = $request->user()->establishment_id;
+        $ahora = now();
 
         $habitacionesDelEstablecimiento = DB::table('rooms')
             ->select('id')
@@ -44,10 +45,16 @@ class ReservaController extends Controller
         $actualizadas = DB::table('reservations')
             ->where('id', $reservaId)
             ->whereIn('room_id', $habitacionesDelEstablecimiento)
-            ->whereIn('status', ['pending', 'confirmed'])
+            ->where(function ($query) use ($ahora) {
+                $query->where('status', 'confirmed')
+                    ->orWhere(function ($pendiente) use ($ahora) {
+                        $pendiente->where('status', 'pending')
+                            ->where('confirmation_expires_at', '>', $ahora);
+                    });
+            })
             ->update([
                 'status' => 'cancelled',
-                'updated_at' => now(),
+                'updated_at' => $ahora,
             ]);
 
         if ($actualizadas === 0) {

@@ -11,6 +11,12 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
+use App\Mail\ConfirmacionReservaMail;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\URL;
+use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
+use Symfony\Component\Mailer\Exception\UnexpectedResponseException;
 
 class ReservaController extends Controller
 {
@@ -186,8 +192,60 @@ class ReservaController extends Controller
                 ->with('aviso', 'La habitación ya no está disponible para esas fechas.');
         }
 
+        $caducidad = DB::table('reservations')
+            ->where('id', $reservaId)
+            ->value('confirmation_expires_at');
+
+        $enlaceConfirmacion = URL::temporarySignedRoute(
+            'reservas.confirmacion.show',
+            Carbon::parse($caducidad),
+            ['reservaId' => $reservaId]
+        );
+
+        try {
+            Mail::to($datos['email'])->send(
+                new ConfirmacionReservaMail($reservaId, $enlaceConfirmacion)
+            );
+        } catch (TransportExceptionInterface $error) {
+            report($error);
+
+            if (
+                $error instanceof UnexpectedResponseException
+                && $error->getCode() >= 500
+                && $error->getCode() < 600
+            ) {
+                $cancelada = $reservas->cancelarPorRechazoDeCorreo($reservaId);
+
+                $aviso = $cancelada
+                    ? 'El servidor de correo ha rechazado el envío. La solicitud se ha cancelado. Puedes volver a consultar la disponibilidad.'
+                    : 'El servidor de correo ha rechazado el envío. La solicitud ya no estaba pendiente.';
+
+                return redirect()
+                    ->route('disponibilidad', [
+                        'entrada' => $datos['entrada'],
+                        'salida' => $datos['salida'],
+                    ])
+                    ->with('aviso', $aviso);
+            }
+
+            return redirect()
+                ->route('disponibilidad', [
+                    'entrada' => $datos['entrada'],
+                    'salida' => $datos['salida'],
+                ])
+                ->with(
+                    'aviso',
+                    'No hemos podido verificar el envío del correo. '
+                        . 'Tu solicitud sigue pendiente hasta que venza el plazo de 10 minutos desde su creación. '
+                        . 'Si recibes el enlace, puedes usarlo dentro de ese plazo.'
+                );
+        }
+
         return redirect()
             ->route('disponibilidad')
-            ->with('confirmacion', "Reserva confirmada. Número de reserva: {$reservaId}.");
+            ->with(
+                'confirmacion',
+                'Hemos recibido tu solicitud de reserva. Dispones de 10 minutos para confirmarla mediante el enlace enviado a tu correo electrónico.'
+            );
     }
 }

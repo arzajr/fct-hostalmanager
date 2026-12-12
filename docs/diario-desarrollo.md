@@ -859,3 +859,21 @@ Utilicé las claves oficiales de prueba de Cloudflare para comprobar los siguien
 Adapté `ReservaDesdeNavegadorTest` para simular las respuestas de Cloudflare mediante `Http::fake()` y añadí una prueba específica para los errores de conexión.
 
 Las dos pruebas de reserva superaron 16 aserciones. Finalmente, ejecuté la suite completa con `sail artisan test` y obtuve 9 pruebas superadas y 35 aserciones.
+
+## 12 de diciembre de 2026 · Confirmación de reservas por correo electrónico
+
+Modifiqué el flujo de reserva pública para que el envío del formulario cree una solicitud `pending`. La habitación queda bloqueada durante diez minutos y el precio calculado se conserva en `total_price`. Añadí `confirmation_expires_at` para guardar el plazo asignado a cada solicitud y `confirmed_at` para registrar cuándo la confirmó el huésped.
+
+### Confirmación y caducidad
+
+Configuré Mailpit en Docker Sail y comprobé el recorrido completo con la reserva n.º 17. Envié el formulario, abrí el correo en la bandeja local y comprobé que el número de reserva, la habitación, las fechas y el precio coincidían. El enlace temporal firmado abrió el resumen. Al pulsar «Confirmar reserva», la solicitud pasó a `confirmed`.
+
+Mantuve los tres estados de la base de datos. Una solicitud `pending` deja de bloquear la habitación en el instante en que vence `confirmation_expires_at`. Recepción la ve como «Caducada» y la habitación vuelve a estar disponible sin ejecutar una tarea periódica. Cuando una búsqueda queda sin resultados, la aplicación indica cuándo volver a consultar si la caducidad de una solicitud podría liberar una habitación con tarifa para toda la estancia.
+
+### Incidencias y pruebas
+
+Distinguí dos situaciones al enviar el correo. Si se pierde la respuesta del servidor, la solicitud conserva su plazo original porque el enlace podría haber llegado. Si el servidor rechaza expresamente el envío con un código SMTP 5xx, la aplicación cancela la solicitud si todavía está pendiente. Verifiqué con un rechazo 550 simulado que la habitación queda disponible de inmediato.
+
+Probé también situaciones en las que el tiempo cambia lo que puede hacer el usuario: una segunda confirmación conserva la hora de la primera, un enlace abierto antes de caducar se rechaza si el huésped pulsa el botón fuera de plazo, y recepción no puede cancelar una solicitud caducada desde una pestaña antigua. Comprobé que esa solicitud también deja de provocar el aviso al pasar la habitación a mantenimiento.
+
+Ejecuté `sail artisan test` sobre la base de datos de pruebas. Resultado final: **24 pruebas superadas y 105 aserciones**.

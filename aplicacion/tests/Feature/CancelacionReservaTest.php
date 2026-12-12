@@ -75,4 +75,70 @@ class CancelacionReservaTest extends TestCase
             'status' => 'confirmed',
         ]);
     }
+
+    public function test_recepcion_no_puede_cancelar_una_solicitud_que_caduca_con_el_panel_abierto(): void
+    {
+        $this->seed();
+
+        $habitacion = DB::table('rooms')
+            ->join('establishments', 'rooms.establishment_id', '=', 'establishments.id')
+            ->where('establishments.slug', 'hotel-restaurante-las-vegas')
+            ->where('rooms.number', '201')
+            ->select('rooms.id', 'rooms.establishment_id')
+            ->firstOrFail();
+
+        $recepcion = User::factory()->create([
+            'establishment_id' => $habitacion->establishment_id,
+            'role' => 'staff',
+        ]);
+
+        $huespedId = DB::table('guests')->insertGetId([
+            'first_name' => 'Ana',
+            'last_name' => 'Prueba',
+            'email' => 'ana@example.test',
+            'phone' => '600000000',
+        ]);
+
+        $reservaId = DB::table('reservations')->insertGetId([
+            'guest_id' => $huespedId,
+            'room_id' => $habitacion->id,
+            'check_in' => '2026-12-17',
+            'check_out' => '2026-12-19',
+            'status' => 'pending',
+            'confirmation_expires_at' => '2026-12-11 18:10:00',
+            'total_price' => '120.00',
+        ]);
+
+        $urlPanel = route('panel.reservas.index');
+        $urlCancelar = route('panel.reservas.cancelar', ['reservaId' => $reservaId]);
+
+        // A las 18:09 recepción abre el panel y puede cancelar la solicitud.
+        $this->travelTo(\Illuminate\Support\Carbon::parse('2026-12-11 18:09:00'));
+
+        $panel = $this->actingAs($recepcion)->get($urlPanel);
+
+        $panel->assertOk();
+        $panel->assertSeeText('Pendiente');
+        $panel->assertSee($urlCancelar);
+
+        // A las 18:11 pulsa el botón que seguía visible en la pestaña.
+        $this->travelTo(\Illuminate\Support\Carbon::parse('2026-12-11 18:11:00'));
+
+        $respuesta = $this->patch($urlCancelar);
+
+        $respuesta->assertRedirect($urlPanel);
+        $respuesta->assertSessionHas('aviso', 'No se ha podido cancelar la reserva.');
+
+        $this->assertDatabaseHas('reservations', [
+            'id' => $reservaId,
+            'status' => 'pending',
+        ]);
+
+        // Al cargar de nuevo el panel, recepción ve el estado actualizado.
+        $panelActualizado = $this->get($urlPanel);
+
+        $panelActualizado->assertOk();
+        $panelActualizado->assertSeeText('Caducada');
+        $panelActualizado->assertDontSee($urlCancelar);
+    }
 }
