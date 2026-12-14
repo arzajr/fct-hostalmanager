@@ -16,6 +16,7 @@ class AccesoReservaHabitacionOcupadaTest extends TestCase
         $fechas = [
             'entrada' => $entrada->toDateString(),
             'salida' => $entrada->copy()->addDays(2)->toDateString(),
+            'huespedes' => 2,
         ];
 
         $establecimientoId = DB::table('establishments')->insertGetId([
@@ -48,6 +49,7 @@ class AccesoReservaHabitacionOcupadaTest extends TestCase
 
         DB::table('reservations')->insert([
             'guest_id' => $huespedId,
+            'guest_count' => 1,
             'room_id' => $habitacionId,
             'check_in' => $fechas['entrada'],
             'check_out' => $fechas['salida'],

@@ -20,19 +20,24 @@
         <div class="col-lg-8 mx-auto">
             <h1 class="h4 mb-3">Tus datos</h1>
 
-            @if ($errors->has('entrada') || $errors->has('salida'))
+            @if ($errors->hasAny(['entrada', 'salida', 'huespedes']))
             <div class="alert alert-danger" role="alert">
-                <p class="mb-1">Revisa las fechas de la estancia.</p>
+                <p class="mb-1">Revisa los datos de la estancia.</p>
                 <ul class="list-unstyled mb-2">
                     @error('entrada')
                     <li>{{ $message }}</li>
                     @enderror
+
                     @error('salida')
+                    <li>{{ $message }}</li>
+                    @enderror
+
+                    @error('huespedes')
                     <li>{{ $message }}</li>
                     @enderror
                 </ul>
                 <a class="alert-link" href="{{ route('disponibilidad', $fechas) }}">
-                    Corregir las fechas en la búsqueda
+                    Corregir los datos en la búsqueda
                 </a>
             </div>
             @endif
@@ -41,7 +46,7 @@
                 @csrf
                 <input type="hidden" name="entrada" value="{{ $fechas['entrada'] }}">
                 <input type="hidden" name="salida" value="{{ $fechas['salida'] }}">
-
+                <input type="hidden" name="huespedes" value="{{ $numeroHuespedes }}">
                 <fieldset>
                     <legend class="visually-hidden">Datos del huésped</legend>
                     <div class="row g-3">
@@ -96,6 +101,12 @@
                         <h2 class="h5 mb-3" id="resumen-estancia">Resumen de tu estancia</h2>
                         <p class="fw-semibold">Habitación {{ $habitacion->number }}</p>
                         <dl class="row mb-0">
+
+                            <dt class="col-5">Huéspedes</dt>
+                            <dd class="col-7 text-end">
+                                {{ $numeroHuespedes }}
+                            </dd>
+
                             <dt class="col-5">Entrada</dt>
                             <dd class="col-7 text-end">
                                 {{ \Carbon\Carbon::parse($fechas['entrada'])->format('d/m/Y') }}
@@ -111,7 +122,7 @@
                     </div>
                 </section>
 
-            @if ($turnstileActivo)
+                @if ($turnstileActivo)
                 <div class="mt-3">
                     <div class="cf-turnstile"
                         data-sitekey="{{ config('services.turnstile.site_key') }}"
@@ -126,7 +137,7 @@
                     </div>
                     @enderror
                 </div>
-            @endif
+                @endif
 
                 <button type="submit" class="btn btn-primary w-100 mt-3">Confirmar reserva</button>
             </form>

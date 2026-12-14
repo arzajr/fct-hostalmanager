@@ -27,9 +27,10 @@ class ReservaController extends Controller
         RoomAvailabilityService $disponibilidad,
         TurnstileService $turnstile
     ) {
-        $validador = Validator::make($request->only(['entrada', 'salida']), [
+        $validador = Validator::make($request->only(['entrada', 'salida', 'huespedes']), [
             'entrada' => ['required', 'date_format:Y-m-d', 'after_or_equal:today'],
             'salida' => ['required', 'date_format:Y-m-d', 'after:entrada'],
+            'huespedes' => ['required', 'integer', 'min:1'],
         ], [
             'entrada.required' => 'Indica la fecha de entrada.',
             'entrada.date_format' => 'La fecha de entrada debe tener el formato AAAA-MM-DD.',
@@ -37,23 +38,42 @@ class ReservaController extends Controller
             'salida.required' => 'Indica la fecha de salida.',
             'salida.date_format' => 'La fecha de salida debe tener el formato AAAA-MM-DD.',
             'salida.after' => 'La salida debe ser posterior a la entrada.',
+            'huespedes.required' => 'Indica el número de huéspedes.',
+            'huespedes.integer' => 'El número de huéspedes debe ser un número entero.',
+            'huespedes.min' => 'Debe alojarse al menos un huésped.',
         ]);
 
         if ($validador->fails()) {
             return redirect()
                 ->route('disponibilidad')
                 ->withErrors($validador)
-                ->withInput($request->only(['entrada', 'salida']));
+                ->withInput($request->only(['entrada', 'salida', 'huespedes']));
         }
 
         $fechas = $validador->validated();
+        $numeroHuespedes = (int) $fechas['huespedes'];
 
         $habitacion = DB::table('rooms')
             ->join('establishments', 'rooms.establishment_id', '=', 'establishments.id')
+            ->join('room_types', function ($join) {
+                $join->on('rooms.room_type_id', '=', 'room_types.id')
+                    ->on('rooms.establishment_id', '=', 'room_types.establishment_id');
+            })
             ->where('establishments.slug', 'hotel-restaurante-las-vegas')
             ->where('rooms.id', $habitacionId)
-            ->select('rooms.id', 'rooms.number', 'rooms.room_type_id')
+            ->select(
+                'rooms.id',
+                'rooms.number',
+                'rooms.room_type_id',
+                'room_types.capacity'
+            )
             ->firstOrFail();
+
+        if ($numeroHuespedes > $habitacion->capacity) {
+            return redirect()
+                ->route('disponibilidad', $fechas)
+                ->with('aviso', 'La habitación no tiene capacidad suficiente para los huéspedes indicados.');
+        }
 
         if (! $disponibilidad->estaDisponible($habitacionId, $fechas['entrada'], $fechas['salida'])) {
             return redirect()
@@ -76,6 +96,7 @@ class ReservaController extends Controller
         return view('reservas.create', [
             'habitacion' => $habitacion,
             'fechas' => $fechas,
+            'numeroHuespedes' => $numeroHuespedes,
             'total' => $total,
             'turnstileActivo' => $turnstile->estaActivo(),
         ]);
@@ -91,6 +112,7 @@ class ReservaController extends Controller
         $datos = $request->validate([
             'entrada' => ['required', 'date_format:Y-m-d', 'after_or_equal:today'],
             'salida' => ['required', 'date_format:Y-m-d', 'after:entrada'],
+            'huespedes' => ['required', 'integer', 'min:1'],
             'first_name' => ['required', 'string', 'max:100'],
             'last_name' => ['required', 'string', 'max:150'],
             'email' => ['required', 'email', 'max:255'],
@@ -105,6 +127,10 @@ class ReservaController extends Controller
             'salida.required' => 'Indica la fecha de salida.',
             'salida.date_format' => 'La fecha de salida debe tener el formato AAAA-MM-DD.',
             'salida.after' => 'La salida debe ser posterior a la entrada.',
+
+            'huespedes.required' => 'Indica el número de huéspedes.',
+            'huespedes.integer' => 'El número de huéspedes debe ser un número entero.',
+            'huespedes.min' => 'Debe alojarse al menos un huésped.',
 
             'first_name.required' => 'Indica tu nombre.',
             'first_name.string' => 'El nombre debe ser un texto.',
@@ -169,7 +195,8 @@ class ReservaController extends Controller
                     $huespedId,
                     $habitacion->id,
                     $datos['entrada'],
-                    $datos['salida']
+                    $datos['salida'],
+                    (int) $datos['huespedes']
                 );
             });
         } catch (\DomainException $error) {
@@ -177,34 +204,56 @@ class ReservaController extends Controller
                 ->route('disponibilidad', [
                     'entrada' => $datos['entrada'],
                     'salida' => $datos['salida'],
+                    'huespedes' => $datos['huespedes'],
                 ])
                 ->with('aviso', 'No se puede calcular el precio de esta habitación para las fechas seleccionadas.');
         } catch (\RuntimeException $error) {
-            if ($error->getMessage() !== 'La habitación no está disponible para esas fechas.') {
-                throw $error;
-            }
+            $aviso = match ($error->getMessage()) {
+                'La habitación no está disponible para esas fechas.'
+                => 'La habitación ya no está disponible para esas fechas.',
+
+                'El número de huéspedes supera la capacidad de la habitación.'
+                => 'La habitación no tiene capacidad suficiente para los huéspedes indicados.',
+
+                default => throw $error,
+            };
 
             return redirect()
                 ->route('disponibilidad', [
                     'entrada' => $datos['entrada'],
                     'salida' => $datos['salida'],
+                    'huespedes' => $datos['huespedes'],
                 ])
-                ->with('aviso', 'La habitación ya no está disponible para esas fechas.');
+                ->with('aviso', $aviso);
         }
 
-        $caducidad = DB::table('reservations')
-            ->where('id', $reservaId)
-            ->value('confirmation_expires_at');
+        $reserva = DB::table('reservations')
+            ->join('rooms', 'reservations.room_id', '=', 'rooms.id')
+            ->where('reservations.id', $reservaId)
+            ->select(
+                'reservations.id',
+                'rooms.number as numero_habitacion',
+                'reservations.check_in',
+                'reservations.check_out',
+                'reservations.guest_count',
+                'reservations.total_price',
+                'reservations.confirmation_expires_at'
+            )
+            ->firstOrFail();
 
         $enlaceConfirmacion = URL::temporarySignedRoute(
             'reservas.confirmacion.show',
-            Carbon::parse($caducidad),
+            Carbon::parse($reserva->confirmation_expires_at),
             ['reservaId' => $reservaId]
         );
 
         try {
             Mail::to($datos['email'])->send(
-                new ConfirmacionReservaMail($reservaId, $enlaceConfirmacion)
+                new ConfirmacionReservaMail(
+                    $reservaId,
+                    $enlaceConfirmacion,
+                    $reserva
+                )
             );
         } catch (TransportExceptionInterface $error) {
             report($error);
@@ -224,6 +273,7 @@ class ReservaController extends Controller
                     ->route('disponibilidad', [
                         'entrada' => $datos['entrada'],
                         'salida' => $datos['salida'],
+                        'huespedes' => $datos['huespedes']
                     ])
                     ->with('aviso', $aviso);
             }
@@ -232,6 +282,7 @@ class ReservaController extends Controller
                 ->route('disponibilidad', [
                     'entrada' => $datos['entrada'],
                     'salida' => $datos['salida'],
+                    'huespedes' => $datos['huespedes'],
                 ])
                 ->with(
                     'aviso',

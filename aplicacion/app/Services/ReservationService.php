@@ -13,16 +13,34 @@ class ReservationService
         private ReservationPriceCalculator $calculador,
     ) {}
 
-    public function crear(int $huespedId, int $habitacionId, string $entrada, string $salida): int
-    {
-        return DB::transaction(function () use ($huespedId, $habitacionId, $entrada, $salida) {
+    public function crear(
+        int $huespedId,
+        int $habitacionId,
+        string $entrada,
+        string $salida,
+        int $numeroHuespedes
+    ): int {
+        return DB::transaction(function () use ($huespedId, $habitacionId, $entrada, $salida, $numeroHuespedes) {
             $habitacion = DB::table('rooms')
-                ->where('id', $habitacionId)
+                ->join('room_types', function ($join) {
+                    $join->on('rooms.room_type_id', '=', 'room_types.id')
+                        ->on('rooms.establishment_id', '=', 'room_types.establishment_id');
+                })
+                ->where('rooms.id', $habitacionId)
+                ->select('rooms.id', 'rooms.room_type_id', 'room_types.capacity')
                 ->lockForUpdate()
                 ->first();
 
             if ($habitacion === null) {
                 throw new RuntimeException('La habitación no existe.');
+            }
+
+            if ($numeroHuespedes < 1) {
+                throw new RuntimeException('El número de huéspedes debe ser al menos uno.');
+            }
+
+            if ($numeroHuespedes > $habitacion->capacity) {
+                throw new RuntimeException('El número de huéspedes supera la capacidad de la habitación.');
             }
 
             if (! $this->disponibilidad->estaDisponible($habitacionId, $entrada, $salida)) {
@@ -39,6 +57,7 @@ class ReservationService
 
             return DB::table('reservations')->insertGetId([
                 'guest_id' => $huespedId,
+                'guest_count' => $numeroHuespedes,
                 'room_id' => $habitacionId,
                 'check_in' => $entrada,
                 'check_out' => $salida,

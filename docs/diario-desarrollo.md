@@ -877,3 +877,192 @@ Distinguí dos situaciones al enviar el correo. Si se pierde la respuesta del se
 Probé también situaciones en las que el tiempo cambia lo que puede hacer el usuario: una segunda confirmación conserva la hora de la primera, un enlace abierto antes de caducar se rechaza si el huésped pulsa el botón fuera de plazo, y recepción no puede cancelar una solicitud caducada desde una pestaña antigua. Comprobé que esa solicitud también deja de provocar el aviso al pasar la habitación a mantenimiento.
 
 Ejecuté `sail artisan test` sobre la base de datos de pruebas. Resultado final: **24 pruebas superadas y 105 aserciones**.
+
+## 14 de diciembre de 2026 · Ocupación de las reservas, filtrado por capacidad y mejora de la experiencia de usuario
+
+Comencé a trabajar en las mejoras previstas para el MVP de HostalManager, dando prioridad a las funcionalidades relacionadas con las reservas y recepción, la experiencia de usuario y las mejoras técnicas.
+
+La primera ampliación consistió en incorporar el número de huéspedes al recorrido de reserva. Hasta este momento, la aplicación conocía la capacidad máxima de cada tipo de habitación mediante `room_types.capacity`, pero no registraba cuántas personas iban a alojarse en cada estancia.
+
+Decidí mantener un único titular por reserva y registrar el número total de huéspedes, incluido el titular. Dejé para una versión posterior el registro individual de los acompañantes, que estudiaré conjuntamente con los partes de entrada de viajeros y la posible integración con SES.HOSPEDAJES.
+
+También mantuve el sistema de tarifas por habitación y noche, independientemente de la ocupación solicitada.
+
+### Ampliación de la base de datos
+
+Creé la migración `2026_12_14_182315_add_guest_count_to_reservations_table.php` para incorporar la columna `guest_count` a la tabla `reservations`.
+
+Como ya existían reservas de prueba, necesitaba modificar la estructura sin perder los registros anteriores. Primero añadí la columna permitiendo temporalmente valores nulos, asigné un huésped a las reservas existentes y después convertí el campo en obligatorio, sin establecer un valor predeterminado permanente.
+
+Añadí también la restricción `chk_reservations_guest_count` para impedir que MariaDB admita reservas con una ocupación inferior a un huésped.
+
+Ejecuté la migración mediante `sail artisan migrate` y comprobé desde Laravel Tinker que las 16 reservas existentes, con identificadores comprendidos entre el 4 y el 19, conservaban sus registros y tenían `guest_count = 1`.
+
+Para verificar la restricción, inicié una transacción e intenté modificar la reserva n.º 4 para asignarle cero huéspedes. MariaDB rechazó la operación con el error de integridad `4025`. Finalmente, ejecuté `DB::rollBack()` para cerrar la prueba sin conservar modificaciones.
+
+### Adaptación del servicio de reservas
+
+Modifiqué el método `crear()` de `ReservationService` para recibir el número de huéspedes como quinto argumento obligatorio.
+
+Amplié la consulta de la habitación mediante un `JOIN` con `room_types`, lo que permite recuperar su capacidad máxima. Aproveché esta modificación para comprobar también que la habitación y su tipo pertenecen al mismo establecimiento.
+
+Esta comprobación responde a una observación que había documentado durante el diseño de la base de datos. Las claves foráneas existentes permiten comprobar que ambos registros existen, pero por sí solas no garantizan que pertenezcan al mismo establecimiento.
+
+Mantuve el bloqueo mediante `lockForUpdate()` y añadí las comprobaciones de ocupación mínima y máxima antes de consultar la disponibilidad y calcular el precio. De esta forma se evitan operaciones innecesarias cuando la habitación no puede admitir al grupo solicitado.
+
+La reserva continúa creándose en estado `pending`, con un plazo de confirmación de diez minutos y el importe calculado para toda la estancia.
+
+### Primeras pruebas automatizadas de capacidad
+
+Creé `CapacidadHabitacionTest.php` para comprobar las nuevas reglas de negocio.
+
+Utilicé el método `setUp()` de PHPUnit para preparar un escenario reutilizable antes de cada prueba. El escenario incluye un establecimiento, una habitación doble con capacidad para dos personas, una tarifa de 60 € por noche y un titular de prueba.
+
+Preparé cuatro comprobaciones iniciales:
+
+- Reserva de una habitación doble para una persona.
+- Reserva de una habitación doble para dos personas.
+- Rechazo de una solicitud para tres personas.
+- Rechazo de una solicitud con cero huéspedes.
+
+Las dos reservas válidas conservaron un importe de 120 € para una estancia de dos noches. En los casos rechazados comprobé que no se hubiera insertado ninguna reserva.
+
+Las cuatro pruebas finalizaron correctamente con ocho aserciones.
+
+### Filtrado y priorización de habitaciones
+
+Modifiqué `DisponibilidadController` para recibir y validar el número de huéspedes junto con las fechas de entrada y salida.
+
+Incorporé el filtrado por capacidad directamente en la consulta realizada mediante el Query Builder de Laravel. Las habitaciones se ordenan primero por capacidad ascendente y después por número de habitación.
+
+Con este criterio, una persona que busca alojamiento obtiene primero las habitaciones individuales y puede consultar las dobles como alternativa. Una búsqueda para dos personas excluye las individuales y prioriza las dobles frente a las habitaciones de mayor capacidad.
+
+El filtrado se realiza antes de consultar los solapamientos y las tarifas. Esto permite reducir las comprobaciones sobre habitaciones que no pueden satisfacer la búsqueda.
+
+También adapté el cálculo de las sugerencias de reintento. Una habitación doble bloqueada temporalmente por una solicitud pendiente no debe provocar que un grupo de tres personas reciba una recomendación de esperar a que finalice el plazo de confirmación.
+
+### Adaptación de los formularios y conservación de la ocupación
+
+Incorporé el campo «Huéspedes» al formulario de disponibilidad, utilizando un control numérico con un valor mínimo de uno e incrementos enteros.
+
+Mantuve la estrategia Mobile First. En dispositivos móviles, los tres campos aparecen en una columna y, a partir de 768 píxeles, se distribuyen en una fila mediante las clases de Bootstrap.
+
+Añadí la ocupación al resumen de la búsqueda y la capacidad máxima a las tarjetas de las habitaciones disponibles.
+
+Modifiqué los métodos `create()` y `store()` de `ReservaController` para validar y conservar el número de huéspedes durante todo el recorrido.
+
+Durante la revisión de los cambios detecté que había utilizado `huéspedes` con tilde en dos llamadas al método `only()`, mientras que el formulario enviaba el parámetro `huespedes`. Corregí ambas referencias para mantener la misma nomenclatura.
+
+En el formulario de reserva incorporé la ocupación al resumen de la estancia y la conservé mediante un campo oculto. Mantuve la validación en el servidor porque los valores enviados desde el navegador pueden modificarse.
+
+Comprobé también que el enlace «Volver a la búsqueda» recuperaba las fechas y el número de huéspedes seleccionados.
+
+### Comprobación manual de la reserva n.º 20
+
+Realicé una reserva para dos personas con entrada el 29 de diciembre de 2026 y salida el 31 de diciembre de 2026.
+
+Completé el formulario y confirmé la solicitud mediante el enlace recibido en Mailpit. Después consulté el registro desde Laravel Tinker.
+
+| Campo | Resultado |
+|---|---|
+| `id` | 20 |
+| `guest_id` | 25 |
+| `guest_count` | 2 |
+| `room_id` | 1 |
+| `check_in` | 2026-12-29 |
+| `check_out` | 2026-12-31 |
+| `status` | confirmed |
+| `total_price` | 120.00 |
+| `confirmed_at` | 2026-12-14 21:19:06 UTC |
+
+La comprobación permitió verificar que el número de huéspedes se conserva después de confirmar la reserva y que el importe continúa correspondiendo a dos noches a 60 € por habitación.
+
+### Comprobación de las zonas horarias
+
+Al consultar la reserva desde Tinker observé que la hora de confirmación almacenada era una hora anterior a la hora local española.
+
+Comprobé la configuración de Laravel mediante `config('app.timezone')` y obtuve `UTC`. También comparé la hora devuelta por `now()` con la obtenida mediante `now()->timezone('Europe/Madrid')`.
+
+En MariaDB consulté `NOW()`, `UTC_TIMESTAMP()` y `@@session.time_zone`. Las dos primeras funciones devolvieron la misma hora y la zona horaria de la sesión estaba configurada como `SYSTEM`.
+
+Decidí mantener el almacenamiento de los instantes temporales en UTC y aplicar la conversión al horario local del establecimiento al presentar la información al usuario.
+
+Durante esta revisión identifiqué una posible incidencia relacionada con la validación de la fecha mínima de entrada. Cerca de la medianoche, el día actual en UTC puede ser diferente al calendario local del establecimiento.
+
+Anoté como mejora pendiente la revisión de las validaciones de fechas, la configuración explícita de la zona horaria de MariaDB y la incorporación de pruebas específicas para los cambios de día y de horario.
+
+### Rediseño del correo electrónico de confirmación
+
+Amplié el contenido de `ConfirmacionReservaMail` para que el titular pueda revisar los datos de su estancia directamente desde el correo electrónico.
+
+Aproveché la consulta que recuperaba la fecha de caducidad para obtener también la habitación, las fechas, la ocupación y el precio total almacenado en la reserva. De esta forma pude incluir toda la información necesaria sin realizar una consulta adicional.
+
+Adapté el constructor del correo para recibir el objeto con los datos recuperados mediante el Query Builder.
+
+Rediseñé la plantilla `confirmacion-reserva.blade.php` siguiendo la identidad visual de HostalManager. Incorporé una tarjeta central, el nombre del establecimiento, un resumen de la estancia, el precio destacado, las instrucciones de confirmación y un botón con el color corporativo `#1E3A5F`.
+
+Utilicé tablas de maquetación y estilos CSS en línea para favorecer la compatibilidad con los clientes de correo electrónico, manteniendo la plantilla independiente de Bootstrap y Vite.
+
+Comprobé el resultado desde Mailpit y verifiqué nuevamente el recorrido de confirmación.
+
+### Mejora de la pantalla de confirmación y de los enlaces caducados
+
+Modifiqué `ConfirmacionReservaController` para recuperar el número de huéspedes registrado en la reserva y mostrarlo durante la revisión de la solicitud.
+
+Rediseñé la vista `confirmacion.blade.php` mediante componentes de Bootstrap, manteniendo la cabecera del establecimiento, el fondo claro y la presentación mediante tarjetas utilizada en el resto de la aplicación.
+
+Incorporé etiquetas de estado, el resumen de la estancia, el precio destacado y un aviso con la hora límite de confirmación expresada en el horario peninsular español.
+
+También revisé el comportamiento de los enlaces caducados. La aplicación ya gestionaba `InvalidSignatureException` mediante `bootstrap/app.php`, por lo que conservé el tratamiento existente y adapté la presentación de `enlace-no-valido.blade.php`.
+
+La nueva pantalla incluye un icono de reloj mediante SVG, una explicación de las posibles causas y un botón para volver a consultar la disponibilidad. Se mantiene la respuesta HTTP 403 y se evita mostrar información privada de la reserva.
+
+### Adaptación de las pruebas existentes y detección de una regresión
+
+Al ejecutar la batería completa de pruebas después de incorporar la ocupación, obtuve inicialmente 16 pruebas fallidas y 12 superadas.
+
+Agrupé las incidencias en tres causas:
+
+| Causa | Pruebas afectadas |
+|---|---:|
+| Inserciones de reservas de prueba sin el nuevo campo obligatorio `guest_count`. | 12 |
+| Llamadas a `ReservationService::crear()` sin el quinto argumento. | 3 |
+| Pérdida del parámetro `huespedes` en una redirección después de un fallo de correo. | 1 |
+
+Actualicé los datos de preparación de las pruebas, las llamadas al servicio y los parámetros utilizados en las consultas de disponibilidad.
+
+La prueba que simulaba una pérdida de conexión con el servidor de correo permitió detectar una regresión en `ReservaController`. Cuando no se podía verificar el resultado del envío, la redirección conservaba las fechas de la estancia, pero perdía el número de huéspedes.
+
+Corregí la redirección para conservar los tres parámetros originales. Esta incidencia permitió comprobar la utilidad de mantener pruebas automatizadas sobre situaciones excepcionales que no se producen durante el recorrido habitual de una reserva.
+
+Después de las correcciones, ejecuté nuevamente `sail artisan test --compact` y obtuve 28 pruebas superadas y 114 aserciones en 3,31 segundos.
+
+### Ampliación de las pruebas de disponibilidad
+
+Añadí cuatro pruebas adicionales a `CapacidadHabitacionTest.php` para comprobar el comportamiento de la búsqueda desde el navegador:
+
+- Exclusión de habitaciones con capacidad insuficiente.
+- Admisión de habitaciones con capacidad superior a la solicitada.
+- Priorización de habitaciones cuya capacidad coincide con la ocupación.
+- Exclusión de sugerencias de reintento para habitaciones con capacidad insuficiente.
+
+Para comprobar la ordenación, preparé una habitación triple con el número 101 y mantuve la habitación doble con el número 201.
+
+Al buscar alojamiento para dos personas, la habitación 201 debía aparecer antes que la 101. Elegí estos números para comprobar que la prioridad dependía realmente de la capacidad y evitar que una ordenación exclusiva por número de habitación superase la prueba accidentalmente.
+
+Las ocho pruebas de `CapacidadHabitacionTest` finalizaron correctamente. La ejecución posterior de la batería completa alcanzó las **32 pruebas superadas y ninguna prueba fallida**.
+
+### Actualización de la documentación y planificación de mejoras
+
+Actualicé la documentación técnica de la base de datos, la lógica de reservas, la consulta de disponibilidad, el proceso de reserva desde el navegador y la interfaz de usuario.
+
+También organicé las propuestas de evolución del proyecto en el documento [Futuras mejoras de HostalManager](09_FUTURAS_MEJORAS.md), distribuido en cuatro bloques:
+
+1. Funcionalidades de reservas y recepción.
+2. Diseño y experiencia de usuario.
+3. Mejoras técnicas y de seguridad.
+4. Ampliaciones para versiones posteriores.
+
+Durante la revisión de la interfaz identifiqué varias mejoras adicionales, entre ellas la unificación de los colores de los estados, la altura del campo de huéspedes, la diferenciación de los mensajes de capacidad insuficiente y el cambio del texto del botón inicial a «Solicitar reserva» para distinguirlo de la confirmación definitiva.
+
+El siguiente objetivo es incorporar la ocupación a las tarjetas del panel de recepción y comprobar que el personal pueda consultar esta información manteniendo el aislamiento entre establecimientos.

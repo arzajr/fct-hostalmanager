@@ -1,12 +1,12 @@
 # Lógica de reservas de HostalManager
 
-HostalManager separa la solicitud de la confirmación. Al enviar el formulario público, la aplicación comprueba la disponibilidad, calcula el precio y crea una reserva `pending`. El huésped dispone de diez minutos desde la creación de la solicitud para confirmarla mediante el enlace recibido por correo.
+HostalManager separa la solicitud de la confirmación. Al enviar el formulario público, la aplicación comprueba la capacidad de la habitación, verifica su disponibilidad, calcula el precio y crea una reserva `pending` con el número de huéspedes solicitado. El titular dispone de diez minutos desde la creación de la solicitud para confirmarla mediante el enlace recibido por correo.
 
 | Servicio | Responsabilidad |
 |---|---|
 | `ReservationPriceCalculator` | Calcular el importe de todas las noches de la estancia. |
 | `RoomAvailabilityService` | Comprobar qué reservas bloquean una habitación y cuándo podría quedar libre. |
-| `ReservationService` | Crear la solicitud, confirmar una reserva vigente y cancelar una solicitud pendiente ante un rechazo permanente del correo. |
+| `ReservationService` | Validar la ocupación solicitada, crear la solicitud, confirmar una reserva vigente y cancelar una solicitud pendiente ante un rechazo permanente del correo. |
 
 Los tres servicios se encuentran en `aplicacion/app/Services/`. La estructura de las tablas y sus restricciones se describe en [Base de datos de HostalManager](02_BASE_DE_DATOS.md).
 
@@ -22,6 +22,20 @@ Los tres servicios se encuentran en `aplicacion/app/Services/`. La estructura de
 - Si hay una sola tarifa aplicable, se suma su `price_per_night`. Si falta una tarifa o coinciden varias, el método lanza una `DomainException` que identifica la fecha afectada.
 
 `ReservationService::crear()` guarda el importe en `reservations.total_price` al crear la solicitud pendiente. Cuando el huésped confirma por correo, la reserva conserva ese importe. Un cambio posterior en las tarifas tampoco modifica el total guardado.
+
+### Relación entre el precio y el número de huéspedes
+
+El importe de la estancia se calcula por habitación y noche. El número de huéspedes determina si la habitación admite la ocupación solicitada, pero no modifica la tarifa aplicable.
+
+Por ejemplo, para una habitación doble con capacidad máxima de dos personas y una tarifa de 60 € por noche:
+
+| Huéspedes | Noches | Resultado |
+|---|---|---|
+| 1 | 2 | 120 € |
+| 2 | 2 | 120 € |
+| 3 | 2 | Solicitud rechazada por superar la capacidad máxima. |
+
+`ReservationPriceCalculator::calculate()` mantiene sus parámetros originales, ya que el cálculo continúa dependiendo exclusivamente del tipo de habitación y de las fechas de la estancia.
 
 ### Casos de referencia
 
@@ -41,6 +55,10 @@ La tarifa de 60 € por noche procede de `RoomRateSeeder`. La tarifa de 80 € y
 `RoomAvailabilityService::haySolapamiento()` recibe el identificador de una habitación física y las fechas solicitadas en formato `Y-m-d`. Si la salida es igual o anterior a la entrada, lanza una `InvalidArgumentException` con el mensaje «La salida debe ser posterior a la entrada.».
 
 Para devolver `true`, debe encontrar una reserva de **la misma habitación** que comparta al menos una noche con la estancia solicitada y que siga bloqueando esas fechas.
+
+La unidad de reserva es la habitación física completa. Una reserva que bloquea una habitación impide realizar otra reserva para las mismas noches, independientemente del número de huéspedes alojados.
+
+Por ejemplo, una habitación doble reservada por una sola persona no puede ofrecerse simultáneamente a otro huésped aunque su capacidad máxima sea de dos personas.
 
 ### Cuándo se comparte una noche
 
@@ -84,6 +102,26 @@ Las fechas de la tabla corresponden a diciembre de 2026 y a la misma habitación
 
 ## 3. Disponibilidad y hora de reintento
 
+### Filtrado y priorización por capacidad
+
+`DisponibilidadController::index()` recibe las fechas de entrada y salida y el número de huéspedes solicitado. La ocupación es obligatoria y debe expresarse mediante un número entero igual o superior a uno.
+
+La consulta relaciona `rooms` con `room_types` para recuperar la capacidad máxima de cada habitación y comprobar que ambas pertenecen al mismo establecimiento.
+
+Antes de consultar los solapamientos y calcular las tarifas, se aplican las siguientes condiciones:
+
+- La habitación pertenece al establecimiento consultado.
+- Su estado operativo es `active`.
+- Su capacidad es igual o superior al número de huéspedes solicitado.
+
+La condición de capacidad se aplica directamente en MariaDB mediante el Query Builder de Laravel:
+
+```php
+->where('room_types.capacity', '>=', $numeroHuespedes)
+->orderBy('room_types.capacity')
+->orderBy('rooms.number')
+```
+
 ### Disponibilidad de una habitación
 
 `RoomAvailabilityService::estaDisponible()` recibe el identificador interno de la habitación y las fechas de la estancia. Primero llama a `haySolapamiento()`. Si existe una reserva que bloquea alguna de las noches, devuelve `false`. Si las fechas están libres, comprueba que la habitación existe y que `rooms.operational_status` es `active`.
@@ -100,8 +138,9 @@ Para incluir una habitación en los resultados, `DisponibilidadController::index
 
 ### Cuándo sugerir que el huésped vuelva a consultar
 
-Si la búsqueda queda sin habitaciones disponibles, la aplicación comprueba si alguna podría quedar libre al caducar una o varias solicitudes pendientes. La sugerencia solo tiene sentido para una habitación activa del establecimiento y con tarifas válidas para todas las noches solicitadas.
+Si la búsqueda queda sin habitaciones disponibles, la aplicación comprueba si alguna podría quedar libre al caducar una o varias solicitudes pendientes. La sugerencia solo tiene sentido para una habitación activa del establecimiento, con capacidad suficiente para los huéspedes solicitados y tarifas válidas para todas las noches.
 
+Por ejemplo, una solicitud pendiente que bloquea temporalmente una habitación doble no genera un aviso de reintento para una búsqueda de tres personas, puesto que la habitación seguiría sin satisfacer la ocupación solicitada después de su liberación.
 `RoomAvailabilityService::posibleLiberacionPorCaducidad()` aplica estas reglas a cada habitación:
 
 1. Busca las reservas que se solapan con la estancia solicitada.
@@ -115,30 +154,85 @@ La vista muestra la hora de reintento en el horario local del hotel (`Europe/Mad
 
 ## 4. Creación de una solicitud pendiente
 
-`ReservationService::crear()` recibe, en este orden, el identificador de un huésped existente, el identificador interno de la habitación y las fechas de entrada y salida. Si la operación se completa, devuelve el identificador de la reserva creada.
+`ReservationService::crear()` recibe cinco parámetros y devuelve el identificador de la reserva creada cuando la operación finaliza correctamente.
+
+```php
+public function crear(
+    int $huespedId,
+    int $habitacionId,
+    string $entrada,
+    string $salida,
+    int $numeroHuespedes,
+): int
+```
+
+| Parámetro | Responsabilidad |
+|---|---|
+| `$huespedId` | Identificador del titular de la reserva. |
+| `$habitacionId` | Identificador interno de la habitación física. |
+| `$entrada` | Fecha de entrada en formato `Y-m-d`. |
+| `$salida` | Fecha de salida en formato `Y-m-d`. |
+| `$numeroHuespedes` | Número total de personas que ocuparán la habitación, incluido el titular. |
 
 En el flujo web, `ReservaController::store()` valida el formulario, comprueba Turnstile cuando está activado y verifica que la habitación pertenece al establecimiento. Después, una transacción agrupa la creación de la ficha del huésped y la llamada a `ReservationService::crear()`. Si la reserva falla, se revierte también la creación de esa ficha.
 
 ### Comprobaciones y guardado
 
-1. El servicio busca la habitación en `rooms` y bloquea su fila mediante `lockForUpdate()` dentro de la transacción. Si la habitación no existe, lanza una `RuntimeException`.
-2. Comprueba de nuevo la disponibilidad para las fechas solicitadas. Si la habitación está en mantenimiento o alguna reserva bloquea la estancia, lanza una `RuntimeException` con el mensaje «La habitación no está disponible para esas fechas.».
-3. Vuelve a calcular el precio usando el `room_type_id` de la habitación. Si alguna noche carece de tarifa o tiene varias tarifas vigentes, se propaga la `DomainException` y se revierte la operación.
-4. Inserta la reserva mediante `insertGetId()` y devuelve el identificador. La clave foránea `reservations_guest_id_foreign` exige que el huésped exista.
+Las comprobaciones se realizan dentro de una transacción y siguen este orden:
+
+1. El servicio consulta la habitación y su tipo mediante un `JOIN`, comprueba que pertenecen al mismo establecimiento y aplica `lockForUpdate()`. Si la consulta no encuentra una habitación válida, lanza una `RuntimeException`.
+2. Comprueba que el número de huéspedes sea igual o superior a uno.
+3. Comprueba que la ocupación solicitada no supere `room_types.capacity`.
+4. Verifica nuevamente la disponibilidad mediante `RoomAvailabilityService::estaDisponible()`. Si la habitación está en mantenimiento o alguna reserva bloquea la estancia, rechaza la solicitud.
+5. Calcula el precio mediante `ReservationPriceCalculator::calculate()`. Si alguna noche carece de tarifa o tiene varias tarifas vigentes, se propaga la `DomainException` y se revierte la operación.
+6. Inserta la reserva mediante `insertGetId()` y devuelve su identificador. La clave foránea `reservations_guest_id_foreign` exige que el huésped exista.
+
+### Validación de la ocupación
+
+La capacidad se comprueba durante la búsqueda, al acceder al formulario de reserva y nuevamente en el servicio encargado de guardar la solicitud.
+
+Esta última comprobación garantiza que una modificación manual de los parámetros de la URL o de los campos ocultos del formulario no permita superar la capacidad máxima de la habitación.
+
+| Condición | Resultado |
+|---|---|
+| `$numeroHuespedes < 1` | `RuntimeException` por ocupación inferior al mínimo permitido. |
+| `$numeroHuespedes > $habitacion->capacity` | `RuntimeException` por superar la capacidad máxima. |
+| Ocupación comprendida entre ambos límites | Continúan las comprobaciones de disponibilidad y precio. |
+
+La validación de la ocupación precede a la consulta de solapamientos y al cálculo del precio para evitar operaciones innecesarias cuando la habitación no puede admitir la solicitud.
+
+MariaDB proporciona una garantía adicional mediante la restricción `chk_reservations_guest_count`, descrita en la documentación de [Base de datos](02_BASE_DE_DATOS.md).
+
+### Datos almacenados al crear la solicitud
 
 | Campo | Valor al crear la solicitud |
 |---|---|
+| `guest_id` | Identificador del titular. |
+| `guest_count` | Número total de huéspedes solicitado. |
+| `room_id` | Identificador de la habitación seleccionada. |
+| `check_in` | Fecha de entrada. |
+| `check_out` | Fecha de salida. |
 | `status` | `pending` |
-| `created_at` y `updated_at` | Momento de creación |
-| `confirmation_expires_at` | Momento de creación más diez minutos |
+| `created_at` y `updated_at` | Momento de creación. |
+| `confirmation_expires_at` | Momento de creación más diez minutos. |
 | `confirmed_at` | `NULL` |
-| `total_price` | Suma de las tarifas aplicables a las noches de la estancia |
+| `total_price` | Suma de las tarifas aplicables a las noches de la estancia. |
 
-El bloqueo de la fila de la habitación se adquiere **antes de consultar la disponibilidad**. Si dos solicitudes intentan reservar la misma habitación, la segunda debe esperar a que finalice la transacción de la primera. Una solicitud pendiente y vigente ya bloquea las fechas que acaba de reservar.
+### Control de solicitudes simultáneas
+
+El bloqueo de la habitación se adquiere **antes de consultar la disponibilidad**. Si dos solicitudes intentan reservar la misma habitación, la segunda debe esperar a que finalice la transacción de la primera.
+
+Una solicitud pendiente y vigente bloquea la habitación completa durante el plazo de confirmación, independientemente de la ocupación registrada.
+
+La consulta con `lockForUpdate()` incluye también la tabla `room_types`, por lo que el bloqueo puede afectar a registros del tipo de habitación compartidos por otras habitaciones físicas.
 
 ## 5. Confirmación por correo electrónico
 
 Una vez completada la transacción que guarda al huésped y la reserva, el controlador envía `ConfirmacionReservaMail` al correo facilitado en el formulario. La espera de una respuesta del servidor de correo se produce después de liberar el bloqueo de la habitación.
+
+El controlador recupera los datos de la reserva almacenada en MariaDB mediante una consulta que relaciona `reservations` con `rooms`. Esta consulta permite obtener tanto la fecha de caducidad necesaria para generar el enlace firmado como los datos utilizados para elaborar el resumen de la estancia.
+
+El correo electrónico incluye el número de reserva, la habitación, las fechas de entrada y salida, el número de huéspedes y el precio total registrado. La ocupación y el importe se recuperan de la reserva existente, evitando recalcularlos durante la confirmación.
 
 El mensaje contiene una URL temporal firmada con el identificador de la reserva y el `confirmation_expires_at` guardado en MariaDB. El plazo se cuenta desde la creación de la solicitud. Si se crea a las 18:00 y el correo sale a las 18:01, la caducidad sigue siendo a las 18:10.
 
@@ -146,7 +240,7 @@ El mensaje contiene una URL temporal firmada con el identificador de la reserva 
 
 | Acción del huésped | Ruta | Efecto |
 |---|---|---|
-| Abrir «Revisar mi reserva» | `GET /reservas/{reservaId}/confirmar` | Muestra la habitación, las fechas y el precio. Si la solicitud está pendiente y vigente, muestra el botón de confirmación. |
+| Abrir «Confirmar mi reserva» | `GET /reservas/{reservaId}/confirmar` | Muestra la habitación, las fechas, el número de huéspedes y el precio total. Si la solicitud está pendiente y vigente, muestra la hora límite de confirmación y el botón para confirmarla. |
 | Pulsar «Confirmar reserva» | `POST /reservas/{reservaId}/confirmar` | Solicita el cambio de `pending` a `confirmed`. |
 
 Ambas rutas utilizan el middleware `signed`. El formulario envía el `POST` a la misma URL firmada que abrió el huésped e incluye la protección CSRF. Si el enlace ha caducado o su firma es incorrecta, la aplicación devuelve un **403** con un aviso y un enlace a la consulta de disponibilidad.
@@ -162,6 +256,8 @@ Esta comprobación se repite al pulsar el botón porque el plazo puede vencer co
 | El servidor acepta el envío | La reserva continúa en `pending` hasta que el huésped confirme, recepción la cancele o venza el plazo. |
 | Symfony recibe una respuesta SMTP inesperada con código permanente `5xx` | `ReservationService::cancelarPorRechazoDeCorreo()` cambia la reserva a `cancelled` si todavía está pendiente. En ese caso deja de bloquear la habitación inmediatamente. |
 | Se pierde la conexión, no se puede verificar la aceptación o se recibe un error temporal `4xx` | El controlador registra el error, muestra un aviso y conserva el plazo original. Si el huésped recibió el enlace, puede utilizarlo mientras siga vigente. |
+
+Cuando se produce un error de envío, la redirección a la consulta de disponibilidad conserva las fechas de entrada y salida y el número de huéspedes solicitado. De esta forma, el usuario puede recuperar los criterios originales de búsqueda.
 
 ## 6. Efectos en el panel de recepción
 
@@ -189,6 +285,24 @@ Las primeras comprobaciones se realizaron con la habitación `201` del Hotel Res
 
 La reserva n.º `17` se comprobó desde el navegador con Mailpit. Tras enviar el formulario, el correo mostró el número de la solicitud y permitió abrir la página de revisión. La habitación, las fechas y el precio coincidieron con los datos elegidos. Al pulsar «Confirmar reserva», se completó el cambio a `confirmed`.
 
+La reserva n.º `20` permitió comprobar la incorporación del número de huéspedes al recorrido de reserva. Se solicitó la habitación con `room_id = 1` para dos personas, con entrada el 29/12/2026 y salida el 31/12/2026.
+
+Tras completar la confirmación mediante correo electrónico, se comprobaron los siguientes valores en MariaDB mediante Laravel Tinker:
+
+| Campo | Valor observado |
+|---|---|
+| `id` | `20` |
+| `guest_id` | `25` |
+| `guest_count` | `2` |
+| `room_id` | `1` |
+| `check_in` | `2026-12-29` |
+| `check_out` | `2026-12-31` |
+| `status` | `confirmed` |
+| `total_price` | `120.00` |
+| `confirmed_at` | `2026-12-14 21:19:06` UTC |
+
+El importe corresponde a dos noches a 60 € por habitación. La presencia de dos huéspedes no modifica el precio de la estancia.
+
 | Prueba automática | Comportamiento verificado |
 |---|---|
 | `DisponibilidadHabitacionTest` | Bloqueo de pendientes vigentes, liberación en el instante exacto de caducidad, tratamiento de confirmadas y canceladas y hora de reintento en la búsqueda. |
@@ -196,8 +310,9 @@ La reserva n.º `17` se comprobó desde el navegador con Mailpit. Tras enviar el
 | `ReservaDesdeNavegadorTest` | Creación de la solicitud y envío al destinatario correcto, fallo de Turnstile, fallo incierto de correo y liberación inmediata tras un rechazo SMTP `550`. |
 | `CancelacionReservaTest` | Aislamiento por establecimiento y rechazo de una cancelación solicitada después de la caducidad. |
 | `CambioEstadoHabitacionTest` | Aislamiento por establecimiento y desaparición del aviso de mantenimiento en el instante en que vence la solicitud. |
+| `CapacidadHabitacionTest` | Creación de reservas con ocupación válida, rechazo de ocupaciones inferiores al mínimo o superiores a la capacidad, conservación del precio por habitación, filtrado de resultados, priorización de coincidencias exactas y exclusión de avisos de reintento para habitaciones con capacidad insuficiente. |
 
-En la verificación del 12 de diciembre de 2026, la batería completa de HostalManager finalizó con **24 pruebas superadas y 105 aserciones**. Para repetirla desde `aplicacion/`:
+En la verificación del 14 de diciembre de 2026, la batería completa de HostalManager finalizó con **32 pruebas superadas y ninguna prueba fallida**. Para repetirla desde `aplicacion/`:
 
 ```bash
 ./vendor/bin/sail artisan test

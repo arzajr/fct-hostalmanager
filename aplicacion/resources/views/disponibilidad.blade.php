@@ -38,7 +38,7 @@
         @endif
 
         <form method="GET" action="{{ route('disponibilidad') }}" class="row g-2">
-            <div class="col-12 col-md-6">
+            <div class="col-12 col-md-4">
                 <label for="entrada" class="form-label mb-1">Entrada</label>
                 <input
                     type="date"
@@ -49,7 +49,7 @@
                     required>
             </div>
 
-            <div class="col-12 col-md-6">
+            <div class="col-12 col-md-4">
                 <label for="salida" class="form-label mb-1">Salida</label>
                 <input
                     type="date"
@@ -57,6 +57,21 @@
                     name="salida"
                     class="form-control"
                     value="{{ old('salida', request('salida')) }}"
+                    required>
+            </div>
+
+            <div class="col-12 col-md-4">
+                <label for="huespedes" class="form-label mb-1">
+                    Huéspedes
+                </label>
+                <input
+                    type="number"
+                    id="huespedes"
+                    name="huespedes"
+                    class="form-control"
+                    min="1"
+                    step="1"
+                    value="{{ old('huespedes', request('huespedes', 1)) }}"
                     required>
             </div>
 
@@ -76,11 +91,14 @@
             <p class="small text-body-secondary mb-3">
                 Del {{ \Carbon\Carbon::parse(request('entrada'))->format('d/m/Y') }}
                 al {{ \Carbon\Carbon::parse(request('salida'))->format('d/m/Y') }}
+                · {{ $numeroHuespedes }}
+                {{ $numeroHuespedes === 1 ? 'huésped' : 'huéspedes' }}
             </p>
 
             @if (count($disponibles) === 0)
             <p class="alert alert-secondary">
-                No hay habitaciones disponibles para estas fechas.
+                No hay habitaciones disponibles para las fechas
+                y el número de huéspedes seleccionados.
 
                 @isset($reintentarDesde)
                 Hay solicitudes pendientes de confirmación.
@@ -99,13 +117,19 @@
                             Habitación {{ $habitacion->number }}
                         </h3>
 
+                        <p class="small text-body-secondary mb-3">
+                            Capacidad máxima: {{ $habitacion->capacity }}
+                            {{ (int) $habitacion->capacity === 1 ? 'huésped' : 'huéspedes' }}
+                        </p>
+
                         <a
                             class="btn btn-primary w-100"
                             href="{{ route('reservas.create', [
-                                            'habitacionId' => $habitacion->id,
-                                            'entrada' => request('entrada'),
-                                            'salida' => request('salida'),
-                                        ]) }}">
+                                'habitacionId' => $habitacion->id,
+                                'entrada' => request('entrada'),
+                                'salida' => request('salida'),
+                                'huespedes' => $numeroHuespedes,
+                            ]) }}">
                             Reservar<span class="visually-hidden"> habitación {{ $habitacion->number }}</span>
                         </a>
                     </div>

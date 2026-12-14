@@ -2,29 +2,96 @@
 
 ## 1. Consulta desde el navegador
 
-La portada (`/`) redirige a `/disponibilidad`. Desde esa página, cualquier visitante puede consultar las habitaciones del Hotel Restaurante Las Vegas sin iniciar sesión. En la primera visita se muestra el formulario con los campos **Entrada** y **Salida** vacíos.
+La portada (`/`) redirige a `/disponibilidad`. Desde esa página, cualquier visitante puede consultar las habitaciones del Hotel Restaurante Las Vegas sin iniciar sesión.
 
-![Formulario de disponibilidad con los campos Entrada y Salida vacíos](capturas/disponibilidad/disponibilidad-1.png)
+El formulario permite introducir tres criterios de búsqueda:
 
-Al pulsar **Buscar habitaciones**, el navegador envía las fechas mediante una petición `GET`. Por ejemplo, una consulta del 17 al 19 de diciembre de 2026 genera esta dirección:
+| Campo | Descripción |
+|---|---|
+| Entrada | Fecha de llegada al establecimiento. |
+| Salida | Fecha de finalización de la estancia. |
+| Huéspedes | Número total de personas que ocuparán la habitación, incluido el titular de la reserva. |
+
+En la primera visita, los campos de entrada y salida aparecen vacíos y el número de huéspedes tiene un valor inicial de uno.
+
+![Formulario de disponibilidad con fechas y número de huéspedes](capturas/disponibilidad/disponibilidad-1.png)
+
+Al pulsar **Buscar habitaciones**, el navegador envía los tres parámetros mediante una petición `GET`. Por ejemplo, una consulta para dos huéspedes del 17 al 19 de diciembre de 2026 genera esta dirección:
 
 ```text
-/disponibilidad?entrada=2026-12-17&salida=2026-12-19
+/disponibilidad?entrada=2026-12-17&salida=2026-12-19&huespedes=2
 ```
 
-El formulario conserva las fechas seleccionadas. Para aparecer en los resultados, una habitación debe estar activa, tener libres todas las noches solicitadas y contar con exactamente una tarifa aplicable a cada noche.
+El formulario conserva los criterios introducidos después de realizar la búsqueda.
 
-Cada resultado muestra el número de habitación y un enlace **Reservar**. El enlace abre el formulario de esa habitación con las mismas fechas. Consultar la disponibilidad no bloquea la habitación: el bloqueo comienza cuando se guarda una solicitud de reserva pendiente. El proceso continúa en [Reserva desde el navegador](06_RESERVA_DESDE_NAVEGADOR.md).
+Para aparecer en los resultados, una habitación debe cumplir las siguientes condiciones:
+
+- Pertenecer al establecimiento consultado.
+- Encontrarse en estado operativo activo.
+- Disponer de capacidad suficiente para los huéspedes solicitados.
+- Tener libres todas las noches de la estancia.
+- Contar con exactamente una tarifa aplicable a cada noche.
+
+Los resultados muestran las fechas y el número de huéspedes solicitados. Cada habitación disponible presenta su número, su capacidad máxima y un enlace **Reservar**.
+
+Las habitaciones cuya capacidad coincide con la ocupación solicitada se muestran primero. Las habitaciones de mayor capacidad permanecen disponibles como alternativas.
+
+El enlace de reserva conserva las fechas y el número de huéspedes seleccionados. Consultar la disponibilidad no bloquea la habitación. El bloqueo comienza cuando se guarda una solicitud de reserva pendiente.
+
+El proceso continúa en [Reserva desde el navegador](06_RESERVA_DESDE_NAVEGADOR.md).
 
 ## 2. Cómo se obtiene el resultado
 
 La ruta `GET /disponibilidad`, definida en `aplicacion/routes/web.php`, dirige la petición a `DisponibilidadController::index()`.
 
-1. **Validación de fechas.** Si la petición incluye `entrada` o `salida`, el controlador exige ambos campos en formato `Y-m-d`. La entrada puede ser hoy o una fecha posterior. La salida debe ser posterior a la entrada. Si falla la validación, el formulario muestra el error en español y recupera las fechas introducidas mediante `old()`.
-2. **Selección de habitaciones.** El controlador relaciona `rooms` con `establishments`, filtra por el establecimiento `hotel-restaurante-las-vegas` y por `rooms.operational_status = 'active'`. Obtiene las habitaciones ordenadas por número, junto con su identificador y el de su tipo. Una habitación en mantenimiento queda fuera tanto de los resultados como del cálculo de la hora de reintento.
-3. **Comprobación de disponibilidad.** Para cada habitación, `RoomAvailabilityService::estaDisponible()` comprueba si alguna reserva bloquea las fechas solicitadas. Si la habitación está ocupada, `posibleLiberacionPorCaducidad()` determina si el vencimiento de solicitudes pendientes podría dejar libre toda la estancia.
-4. **Comprobación de tarifas.** Para las habitaciones libres y las que podrían liberarse, `ReservationPriceCalculator::calculate()` comprueba todas las noches. Si falta una tarifa o coinciden varias para alguna noche, el controlador descarta esa habitación. Así se evita sugerir al huésped que vuelva a una hora concreta por una estancia cuyo precio no puede calcularse.
-5. **Presentación.** Tras una búsqueda válida, la vista `disponibilidad.blade.php` recibe `$disponibles` y `$reintentarDesde`. La primera variable contiene las habitaciones que se pueden solicitar en ese momento. La segunda solo contiene una fecha y hora cuando la lista está vacía y existe una posibilidad de reintento. En la primera visita, `@isset($disponibles)` permite mostrar el formulario sin anunciar una búsqueda sin resultados.
+### Validación de los criterios de búsqueda
+
+Si la petición contiene alguno de los parámetros de búsqueda, el controlador exige que los tres sean válidos.
+
+| Parámetro | Reglas de validación |
+|---|---|
+| `entrada` | Obligatorio, formato `Y-m-d` y fecha igual o posterior al día actual según la configuración horaria de Laravel. |
+| `salida` | Obligatorio, formato `Y-m-d` y fecha posterior a la entrada. |
+| `huespedes` | Obligatorio, número entero igual o superior a uno. |
+
+Si falla la validación, el formulario muestra los errores en español y recupera los valores introducidos mediante `old()`.
+
+### Selección y filtrado de habitaciones
+
+El controlador relaciona las tablas `rooms`, `establishments` y `room_types` mediante el Query Builder de Laravel.
+
+La consulta filtra las habitaciones pertenecientes al establecimiento `hotel-restaurante-las-vegas` cuyo estado operativo sea `active` y cuya capacidad sea igual o superior a la ocupación solicitada.
+
+La relación entre la habitación y su tipo comprueba también que ambos registros pertenezcan al mismo establecimiento.
+
+Las habitaciones que superan estos filtros se ordenan siguiendo dos criterios:
+
+1. Capacidad máxima ascendente.
+2. Número de habitación ascendente en caso de igualdad de capacidad.
+
+Este orden permite ofrecer primero las habitaciones que mejor se ajustan a la ocupación solicitada y conservar las de mayor capacidad como alternativas.
+
+### Comprobación de disponibilidad y tarifas
+
+Para cada habitación seleccionada se realizan las siguientes comprobaciones:
+
+1. `RoomAvailabilityService::estaDisponible()` determina si alguna reserva bloquea las fechas solicitadas y comprueba el estado operativo de la habitación.
+2. Si la habitación está ocupada, `posibleLiberacionPorCaducidad()` determina si el vencimiento de solicitudes pendientes podría dejar libre toda la estancia.
+3. Para las habitaciones libres y las que podrían liberarse, `ReservationPriceCalculator::calculate()` comprueba que exista una tarifa inequívoca para cada noche.
+
+Si falta una tarifa o coinciden varias para alguna noche, el controlador descarta esa habitación.
+
+### Presentación de los resultados
+
+Después de una búsqueda válida, el controlador devuelve la vista `disponibilidad.blade.php` con las siguientes variables:
+
+| Variable | Contenido |
+|---|---|
+| `$disponibles` | Habitaciones que cumplen todos los requisitos de la búsqueda. |
+| `$numeroHuespedes` | Ocupación solicitada por el usuario. |
+| `$reintentarDesde` | Primera fecha y hora de posible liberación cuando no existen resultados disponibles y hay solicitudes pendientes que podrían caducar. |
+
+En la primera visita, `@isset($disponibles)` permite mostrar únicamente el formulario sin anunciar una búsqueda sin resultados.
 
 ### Qué reservas bloquean las fechas
 
@@ -50,12 +117,18 @@ Las reglas de solapamiento, caducidad y cálculo del precio se detallan en [Lóg
 
 ## 3. Qué ve el huésped cuando no hay habitaciones
 
-Ante una búsqueda válida sin resultados, la página muestra **«No hay habitaciones disponibles para estas fechas.»**. El mensaje que lo acompaña depende de si alguna habitación podría quedar libre para **toda la estancia**.
+Ante una búsqueda válida sin resultados, la página muestra el mensaje **«No hay habitaciones disponibles para las fechas y el número de huéspedes seleccionados.»**.
+
+La indicación adicional depende de si alguna habitación con capacidad suficiente podría quedar libre durante toda la estancia.
 
 | Situación | Indicación al huésped |
 |---|---|
-| Existe una habitación activa con tarifa completa y únicamente la bloquean solicitudes pendientes vigentes. | «Hay solicitudes pendientes de confirmación. Puedes volver a consultar la disponibilidad a partir de las …». |
-| Ninguna habitación cumple esas condiciones. Por ejemplo, la única habitación tiene una reserva confirmada, está en mantenimiento o carece de tarifa para una noche. | «Prueba con otras fechas.». |
+| Existe una habitación activa con capacidad suficiente, tarifas completas y únicamente bloqueada por solicitudes pendientes vigentes. | «Hay solicitudes pendientes de confirmación. Puedes volver a consultar la disponibilidad a partir de las …». |
+| Todas las habitaciones compatibles tienen reservas confirmadas o se encuentran en mantenimiento. | «Prueba con otras fechas.». |
+| Las habitaciones compatibles carecen de tarifas para alguna noche. | «Prueba con otras fechas.». |
+| Ninguna habitación dispone de capacidad suficiente para la ocupación solicitada. | «Prueba con otras fechas.». |
+
+Las habitaciones con capacidad insuficiente quedan excluidas del cálculo de posibles liberaciones, independientemente de las reservas que tengan asociadas.
 
 ### Cómo se elige la hora de reintento
 
@@ -112,7 +185,31 @@ La prueba se realizó el 03/12/2026. Se mantuvo la salida en el 04/12/2026 y se 
 | 02/12/2026, día anterior a la consulta | El formulario mostró «La fecha de entrada debe ser hoy o posterior.». |
 | 03/12/2026, mismo día de la consulta | La aplicación aceptó las fechas y mostró el resultado de disponibilidad. |
 
-## 5. Pruebas automáticas de disponibilidad y caducidad
+### 4.6. Consulta según el número de huéspedes
+
+Las comprobaciones de ocupación se realizaron con la habitación `201`, perteneciente al tipo Doble, con capacidad máxima para dos personas.
+
+Para unas fechas con disponibilidad y tarifas completas, se modificó únicamente el número de huéspedes solicitado.
+
+| Huéspedes | Resultado observado |
+|---|---|
+| 1 | La habitación 201 aparece disponible como alternativa de mayor capacidad. |
+| 2 | La habitación 201 aparece disponible y su capacidad coincide con la ocupación solicitada. |
+| 3 | La habitación 201 queda excluida de los resultados. |
+| 0 | El navegador impide enviar el formulario por incumplir el valor mínimo. |
+| 1,5 | El navegador impide enviar el formulario por requerir un número entero. |
+
+![Habitación doble disponible para dos huéspedes](capturas/disponibilidad/disponibilidad-5.png)
+
+![Búsqueda sin resultados por capacidad insuficiente](capturas/disponibilidad/disponibilidad-6.png)
+
+### 4.7. Conservación de los criterios de búsqueda
+
+Al seleccionar una habitación mediante el enlace **Reservar**, la aplicación conserva las fechas de entrada y salida y el número de huéspedes solicitado.
+
+El formulario de reserva muestra la ocupación dentro del resumen de la estancia. Al pulsar **Volver a la búsqueda**, se recuperan los tres parámetros originales, permitiendo seleccionar otra habitación o modificar los criterios sin volver a completar el formulario.
+
+## 5. Pruebas automáticas de disponibilidad, capacidad y caducidad
 
 `aplicacion/tests/Feature/DisponibilidadHabitacionTest.php` comprueba la disponibilidad en el servicio y los mensajes que recibe el huésped al consultar `/disponibilidad`.
 
@@ -124,10 +221,37 @@ La prueba se realizó el 03/12/2026. Se mantuvo la salida en el 04/12/2026 y se 
 | Búsqueda con la única habitación bloqueada por una pendiente | La lista queda vacía y se muestra la hora de reintento. En la prueba, la búsqueda se realiza a las 18:00:35 y la página indica las 18:10:35. |
 | Búsqueda con la única habitación bloqueada por una confirmada | La lista queda vacía y se muestra «Prueba con otras fechas.». La página omite la sugerencia de reintento. |
 
-Desde `aplicacion/` se puede ejecutar esta clase con:
+### Pruebas de capacidad y ocupación
+
+`aplicacion/tests/Feature/CapacidadHabitacionTest.php` comprueba las reglas de ocupación durante la creación de reservas y el filtrado de habitaciones desde el navegador.
+
+Las pruebas utilizan una habitación doble con capacidad para dos huéspedes y una tarifa de 60 € por noche.
+
+| Caso | Comportamiento verificado |
+|---|---|
+| Reserva para un huésped | Se admite una ocupación inferior a la capacidad máxima. |
+| Reserva para dos huéspedes | Se admite una ocupación igual a la capacidad máxima. |
+| Reserva para tres huéspedes | Se rechaza la solicitud por superar la capacidad y no se inserta ninguna reserva. |
+| Reserva para cero huéspedes | Se rechaza la solicitud por incumplir la ocupación mínima. |
+| Búsqueda con capacidad insuficiente | La habitación queda excluida de los resultados. |
+| Búsqueda con capacidad superior | La habitación permanece disponible como alternativa. |
+| Priorización por capacidad | Las habitaciones de capacidad exacta aparecen antes que las de capacidad superior, aunque su número de habitación sea mayor. |
+| Reintento con capacidad insuficiente | Una solicitud pendiente sobre una habitación incompatible no genera una sugerencia de reintento. |
+
+Las reservas válidas para uno y dos huéspedes comprueban también que el precio de una estancia de dos noches permanece en 120 €.
+
+### Ejecución de las pruebas
+
+Desde `aplicacion/` se pueden ejecutar las pruebas de disponibilidad y caducidad mediante:
 
 ```bash
 ./vendor/bin/sail artisan test --filter=DisponibilidadHabitacionTest
 ```
 
-En la verificación del 12 de diciembre de 2026 pasaron **8 pruebas con 14 aserciones**.
+Las pruebas específicas de capacidad y ocupación se ejecutan mediante:
+
+```bash
+./vendor/bin/sail artisan test --filter=CapacidadHabitacionTest
+```
+
+En la verificación del 14 de diciembre de 2026, ambas clases finalizaron correctamente, con un total de 16 pruebas superadas.

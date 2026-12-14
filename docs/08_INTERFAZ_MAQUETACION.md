@@ -44,19 +44,40 @@ Los enlaces de navegación secundaria utilizan la clase propia `.btn-volver`, co
 
 Los campos de fecha, los botones principales y los enlaces con `.btn-volver` tienen una altura mínima de 44 píxeles para facilitar la interacción desde dispositivos táctiles.
 
+La identidad visual se extiende también al correo electrónico de confirmación, que utiliza el azul corporativo `#1E3A5F`, el fondo gris claro `#F8F9FA` y tarjetas blancas con bordes redondeados.
+
+El correo y las pantallas de revisión de la reserva mantienen una jerarquía visual común:
+
+- Identificación del establecimiento.
+- Título de la acción principal.
+- Resumen de la estancia.
+- Información sobre el plazo de confirmación.
+- Botón principal de ancho completo.
+
+Esta continuidad visual facilita que el huésped reconozca las distintas etapas de una misma operación, incluso cuando pasa del navegador al cliente de correo electrónico.
+
 ### 1.3. Diseño adaptable
 
 La distribución se adapta al espacio disponible mediante el sistema de rejilla de Bootstrap.
 
 | Elemento | Pantallas pequeñas | Desde 768 px | Desde 992 px |
 |---|---|---|---|
-| Fechas de búsqueda | Una columna | Dos columnas | Dos columnas |
-| Datos del huésped | Una columna | Dos columnas | Dos columnas |
+| Fechas y ocupación de la búsqueda | Una columna | Tres columnas | Tres columnas |
+| Datos del titular | Una columna | Dos columnas | Dos columnas |
+| Formulario de solicitud de reserva | Ancho disponible | Ancho disponible | Ocho columnas de doce, centrado |
+| Revisión de la reserva | Ancho disponible | Ocho columnas de doce | Seis columnas de doce |
+| Pantalla de enlace no válido | Ancho disponible | Ocho columnas de doce | Seis columnas de doce |
 | Formulario de acceso | Una columna | Una columna centrada | Anchura reducida y centrada |
 | Tarjetas de reservas | Una por fila | Una por fila | Dos por fila |
 | Tarjetas de habitaciones | Una por fila | Una por fila | Dos por fila |
 
 Esta distribución permite consultar la información desde una pantalla estrecha sin depender de tablas con desplazamiento horizontal.
+
+Las pantallas de confirmación y enlace no válido utilizan las clases `col-12`, `col-md-8` y `col-lg-6` de Bootstrap, combinadas con `justify-content-center`.
+
+La reducción progresiva de la anchura permite aprovechar el espacio disponible en dispositivos móviles y limitar la longitud de las líneas de texto en pantallas de escritorio.
+
+Los botones principales mantienen el ancho completo de su contenedor para facilitar su identificación y utilización desde dispositivos táctiles.
 
 ### 1.4. Accesibilidad y usabilidad
 
@@ -73,6 +94,13 @@ La interfaz incorpora criterios de accesibilidad orientados a facilitar la naveg
 - Identificación de estados mediante texto y color.
 - Uso de `role="alert"` y `role="status"` en los mensajes correspondientes.
 - Uso de la clase `visually-hidden` para proporcionar información adicional a los lectores de pantalla.
+- Presentación de las fechas en formato `dd/mm/aaaa`.
+- Identificación de la ocupación solicitada y de la capacidad máxima de las habitaciones.
+- Asociación semántica entre etiquetas y valores mediante listas de descripción (`dl`, `dt` y `dd`).
+- Uso de `aria-labelledby` para identificar las secciones de resumen de la estancia.
+- Exclusión de iconos decorativos del árbol de accesibilidad mediante `aria-hidden="true"`.
+- Presentación del plazo de confirmación en el horario local del establecimiento.
+- Uso de tablas de maquetación con `role="presentation"` en el correo electrónico y encabezados de fila para identificar los datos de la estancia.
 
 Por ejemplo, los enlaces «Reservar» incluyen el número de habitación mediante texto visualmente oculto. Esto permite distinguir el destino de cada enlace cuando se utiliza un lector de pantalla.
 
@@ -87,35 +115,51 @@ La conformidad completa con las pautas WCAG AA requiere una evaluación específ
 
 La vista reúne las pantallas «Busca tu habitación» y «Habitaciones disponibles» de la maqueta inicial.
 
-El huésped selecciona las fechas y consulta los resultados debajo del mismo formulario. Si desea modificar la estancia, puede cambiar las fechas directamente desde esa página.
+El huésped selecciona las fechas de entrada y salida e indica el número de personas que ocuparán la habitación. Los resultados se presentan debajo del mismo formulario, permitiendo modificar los criterios sin abandonar la página.
 
 La cabecera identifica al Hotel Restaurante Las Vegas. El título «Busca tu habitación» presenta la acción principal.
 
 ### 2.2. Formulario de búsqueda
 
-El formulario contiene tres elementos principales:
+El formulario contiene los siguientes elementos:
 
-- Fecha de entrada.
-- Fecha de salida.
-- Botón «Buscar habitaciones».
+| Elemento | Componente utilizado |
+|---|---|
+| Entrada | Campo HTML de tipo `date`. |
+| Salida | Campo HTML de tipo `date`. |
+| Huéspedes | Campo HTML de tipo `number`, con un mínimo de uno e incrementos enteros. |
+| Buscar habitaciones | Botón principal de ancho completo. |
 
-Los campos de fecha utilizan controles HTML de tipo `date`, lo que permite utilizar el selector de fechas disponible en el navegador o dispositivo.
+Los campos de fecha permiten utilizar los selectores disponibles en el navegador o dispositivo.
 
-En móvil, los campos aparecen uno debajo del otro. A partir de 768 px, comparten una fila y ocupan la mitad del ancho disponible. El botón de búsqueda mantiene el ancho completo.
+El campo de huéspedes utiliza los atributos `min="1"`, `step="1"` y `required`. Su valor inicial es uno.
 
-Cuando se realiza una consulta, el formulario conserva las fechas seleccionadas.
+En dispositivos móviles, los tres campos aparecen en una única columna. A partir de 768 px, se distribuyen en una fila mediante la clase `col-md-4`, ocupando cada uno un tercio del espacio disponible.
+
+El botón de búsqueda permanece debajo de los campos y ocupa el ancho completo del formulario.
+
+Después de realizar una consulta, la interfaz conserva las fechas y el número de huéspedes seleccionados.
 
 ### 2.3. Presentación de resultados
 
-La sección «Habitaciones disponibles» muestra las fechas consultadas en formato `dd/mm/aaaa` y una tarjeta por cada habitación que cumple las condiciones de disponibilidad y cobertura de tarifas.
+La sección «Habitaciones disponibles» muestra las fechas consultadas en formato `dd/mm/aaaa` y la ocupación solicitada.
 
-Cada tarjeta incluye:
+El texto se adapta al singular y al plural según el número de personas. Por ejemplo:
+
+> Del 17/12/2026 al 19/12/2026 · 2 huéspedes
+
+Cada habitación disponible se presenta mediante una tarjeta de Bootstrap que contiene:
 
 - Número de habitación.
-- Enlace «Reservar».
+- Capacidad máxima.
+- Enlace «Reservar» de ancho completo.
 - Información adicional para lectores de pantalla que identifica la habitación seleccionada.
 
-El enlace abre el formulario de reserva conservando las fechas de entrada y salida.
+La capacidad máxima se presenta mediante texto secundario para distinguirla del número de habitación y de la acción principal.
+
+Las tarjetas mantienen el orden recibido desde el controlador. Las habitaciones que coinciden con la ocupación solicitada aparecen antes que las alternativas de mayor capacidad.
+
+El enlace «Reservar» conserva las fechas de entrada y salida y el número de huéspedes.
 
 ### 2.4. Mensajes de disponibilidad
 
@@ -124,18 +168,17 @@ La interfaz adapta el mensaje al resultado de la búsqueda.
 | Situación | Información mostrada |
 |---|---|
 | Primera visita | Formulario de búsqueda sin resultados previos. |
-| Fechas incorrectas | Aviso de error con las indicaciones necesarias para corregirlas. |
-| Habitaciones disponibles | Listado de habitaciones que pueden solicitarse. |
-| Sin disponibilidad y sin solicitudes pendientes que puedan liberar una habitación | Mensaje que invita a probar con otras fechas. |
-| Sin disponibilidad y con solicitudes pendientes que podrían caducar | Mensaje que indica cuándo volver a consultar. |
+| Fechas incorrectas | Aviso con las indicaciones necesarias para corregirlas. |
+| Ocupación incorrecta | Mensaje de validación relacionado con el número de huéspedes. |
+| Habitaciones disponibles | Tarjetas con el número y la capacidad de cada habitación. |
+| Sin habitaciones compatibles disponibles | Mensaje de ausencia de resultados y sugerencia de probar con otras fechas. |
+| Sin disponibilidad y con solicitudes pendientes que podrían liberar una habitación compatible | Mensaje que indica cuándo volver a consultar. |
 
-Cuando una habitación podría quedar libre al vencer el plazo de confirmación, el huésped recibe un aviso similar al siguiente:
+Cuando una habitación compatible podría quedar libre al vencer el plazo de confirmación, el huésped recibe un aviso similar al siguiente:
 
-> No hay habitaciones disponibles para estas fechas. Hay solicitudes pendientes de confirmación. Puedes volver a consultar la disponibilidad a partir de las 18:10:35.
+> No hay habitaciones disponibles para las fechas y el número de huéspedes seleccionados. Hay solicitudes pendientes de confirmación. Puedes volver a consultar la disponibilidad a partir de las 18:10:35.
 
 La hora se presenta en el horario local del establecimiento (`Europe/Madrid`), incluyendo horas, minutos y segundos.
-
-La sugerencia permite al huésped conocer cuándo merece la pena repetir la búsqueda. La disponibilidad definitiva dependerá de si las solicitudes pendientes se han confirmado durante ese intervalo.
 
 El funcionamiento de la búsqueda se detalla en [Consulta de disponibilidad de habitaciones](05_CONSULTA_DE_DISPONIBILIDAD.md).
 
@@ -146,9 +189,9 @@ El funcionamiento de la búsqueda se detalla en [Consulta de disponibilidad de h
 
 El huésped accede desde el enlace «Reservar» de una habitación disponible. La pantalla «Tus datos» mantiene la cabecera del establecimiento y reúne el formulario y el resumen de la estancia en una sola página.
 
-### 3.1. Datos del huésped
+### 3.1. Datos del titular
 
-El formulario solicita los siguientes datos:
+El formulario solicita los datos de contacto de un único titular, independientemente del número de personas incluidas en la reserva. Esta decisión simplifica el proceso de solicitud y evita introducir campos adicionales para los acompañantes en la versión actual.
 
 | Campo | Información solicitada |
 |---|---|
@@ -161,7 +204,7 @@ En móvil, los cuatro campos se presentan en una columna. A partir de 768 px, se
 
 Cada campo dispone de una etiqueta visible. Si Laravel detecta un error, la vista recupera los valores introducidos y presenta el mensaje junto al campo correspondiente.
 
-Cuando el error afecta a las fechas, se muestra un aviso y un enlace para corregirlas desde la búsqueda.
+Cuando el error afecta a las fechas o al número de huéspedes, la interfaz presenta un aviso al inicio del formulario con el enlace «Corregir los datos en la búsqueda». Desde esta acción se pueden modificar los criterios de la estancia y consultar nuevamente la disponibilidad.
 
 ### 3.2. Resumen de la estancia
 
@@ -172,9 +215,12 @@ Una tarjeta blanca situada debajo de los datos del huésped muestra la informaci
 | Habitación | Número de habitación. |
 | Entrada | `dd/mm/aaaa` |
 | Salida | `dd/mm/aaaa` |
+| Huéspedes | Número total de personas que ocuparán la habitación. |
 | Precio total | Importe en euros con dos decimales. |
 
 Las etiquetas se alinean a la izquierda y los valores a la derecha. El importe total se destaca mediante un mayor grosor de la tipografía.
+
+La ocupación se muestra dentro del resumen como información de consulta. Si el usuario desea modificarla, puede utilizar el enlace «Volver a la búsqueda», dado que un cambio en el número de huéspedes puede afectar a las habitaciones que cumplen los requisitos.
 
 ### 3.3. Verificación y acciones
 
@@ -185,7 +231,7 @@ Los errores relacionados con la verificación se presentan dentro del formulario
 La pantalla dispone de dos acciones principales:
 
 - **Confirmar reserva.** Envía los datos del formulario para registrar una solicitud pendiente de confirmación por correo electrónico.
-- **Volver a la búsqueda.** Recupera la consulta con las fechas seleccionadas mediante un enlace de estilo secundario.
+- **Volver a la búsqueda.** Recupera la consulta con las fechas y el número de huéspedes seleccionados mediante un enlace de estilo secundario.
 
 ### 3.4. Solicitud pendiente de confirmación
 
@@ -199,48 +245,100 @@ Si se produce una incidencia durante el envío del correo, la aplicación utiliz
 
 ## 4. Confirmación mediante correo electrónico
 
-El proceso de confirmación incorpora un correo electrónico, una página de revisión de la solicitud y una página destinada a los enlaces caducados o no válidos.
+El proceso de confirmación comprende un correo electrónico, una página de revisión de la solicitud y una pantalla destinada a los enlaces caducados o no válidos.
+
+Las tres interfaces comparten elementos visuales con el resto del recorrido público de reserva.
 
 ### 4.1. Presentación del correo electrónico
 
 **Plantilla:** `aplicacion/resources/views/emails/confirmacion-reserva.blade.php`
 
-El huésped recibe un correo que identifica al establecimiento y a la solicitud realizada.
+El titular recibe un correo que identifica al establecimiento y a la solicitud realizada.
 
 El asunto contiene el número de referencia de la reserva. Por ejemplo:
 
-> Confirma tu reserva n.º 17 · Hotel Restaurante Las Vegas
+> Confirma tu reserva n.º 20 · Hotel Restaurante Las Vegas
 
-El contenido del correo incluye:
+El mensaje se organiza mediante una tarjeta central blanca sobre un fondo gris claro, con una anchura máxima de 560 píxeles.
 
-- Nombre del establecimiento.
-- Número de referencia de la solicitud.
-- Plazo de diez minutos desde la creación de la reserva.
-- Instrucciones para revisar y confirmar la estancia.
-- Enlace «Revisar mi reserva».
-- Información sobre cómo proceder si vence el plazo.
+| Sección | Contenido |
+|---|---|
+| Cabecera | Nombre del establecimiento en azul corporativo. |
+| Introducción | Título «Confirma tu reserva» y número de referencia. |
+| Resumen de la estancia | Habitación, entrada, salida, huéspedes y precio total. |
+| Instrucciones | Plazo de diez minutos y pasos para completar la confirmación. |
+| Acción principal | Enlace «Confirmar mi reserva» presentado como botón de ancho completo. |
+| Información adicional | Consecuencias de la caducidad e indicaciones para destinatarios que no hayan realizado la solicitud. |
 
-La plantilla utiliza HTML sencillo. El entorno de desarrollo permite visualizar el resultado mediante la bandeja local de Mailpit.
+El resumen utiliza un fondo gris claro, bordes redondeados y una separación visual entre los datos de la estancia y el importe total.
+
+El precio se destaca mediante un tamaño de letra superior, un mayor grosor tipográfico y el color corporativo.
+
+#### Compatibilidad con clientes de correo
+
+La plantilla utiliza HTML con tablas de maquetación y estilos CSS en línea para favorecer su compatibilidad con diferentes clientes de correo electrónico.
+
+Los estilos se incluyen directamente en el mensaje, sin depender de Bootstrap, Vite ni de la carga de hojas de estilo externas.
+
+Las tablas destinadas exclusivamente a organizar la presentación incorporan `role="presentation"`. La tabla que contiene los datos de la estancia utiliza encabezados de fila mediante `th` y `scope="row"`.
+
+La familia tipográfica establece Instrument Sans como primera opción, seguida de Arial y una fuente genérica sin remates cuando las anteriores no están disponibles.
+
+La presentación del correo se ha comprobado en el entorno de desarrollo mediante Mailpit.
 
 ### 4.2. Revisión de la solicitud
 
 **Ruta:** `/reservas/{reservaId}/confirmar`  
 **Vista:** `aplicacion/resources/views/reservas/confirmacion.blade.php`
 
-Al abrir el enlace recibido por correo electrónico, el huésped accede a una página con el título «Solicitud de reserva n.º …».
+Al abrir el enlace recibido por correo electrónico, el huésped accede a una página de revisión que mantiene la cabecera del establecimiento y el fondo claro de la aplicación.
 
-La información se organiza mediante una lista de descripción HTML (`dl`, `dt` y `dd`) que relaciona cada dato con su valor.
+El contenido se organiza dentro de una tarjeta blanca centrada, con bordes redondeados, una sombra suave y una anchura adaptable al dispositivo.
 
-La pantalla presenta:
+#### Jerarquía visual
 
-- Número de referencia de la reserva.
-- Número de habitación.
-- Fecha de entrada.
-- Fecha de salida.
-- Precio total.
-- Botón «Confirmar reserva», cuando la solicitud sigue pendiente y vigente.
+La tarjeta presenta la información en el siguiente orden:
 
-El huésped puede revisar los datos antes de completar la confirmación. La apertura del enlace mantiene el estado pendiente de la solicitud.
+1. Etiqueta identificativa del estado de la reserva.
+2. Título e instrucciones de la acción disponible.
+3. Resumen de la estancia.
+4. Aviso sobre el plazo de confirmación cuando corresponde.
+5. Botón de acción principal o enlace de navegación secundaria.
+
+El resumen utiliza una sección diferenciada mediante un fondo gris claro y un borde. Las etiquetas se alinean a la izquierda y los valores a la derecha.
+
+La información se organiza mediante una lista de descripción HTML (`dl`, `dt` y `dd`), que relaciona cada dato con su valor.
+
+El precio total se presenta separado del resto de los datos mediante un borde superior y una tipografía destacada.
+
+#### Representación visual de los estados
+
+La plantilla contempla diferentes presentaciones en función del estado de la solicitud y de la posibilidad de confirmarla.
+
+| Estado mostrado | Color | Clase de Bootstrap | Acción disponible |
+|---|---|---|---|
+| Pendiente de confirmación | Amarillo | `text-bg-warning` | Confirmar reserva |
+| Confirmada | Verde | `text-bg-success` | Volver a la búsqueda |
+| Cancelada | Gris | `text-bg-secondary` | Volver a la búsqueda |
+| Caducada | Rojo | `text-bg-danger` | Volver a la búsqueda |
+
+La presentación de estos estados requiere que la petición supere previamente la validación del enlace firmado. Cuando la firma ha vencido o es incorrecta, se muestra la pantalla específica de enlace no válido.
+
+#### Información sobre el plazo de confirmación
+
+Mientras la solicitud permanece pendiente y vigente, la interfaz muestra un aviso de advertencia con la hora límite de confirmación.
+
+La fecha almacenada se convierte a la zona horaria `Europe/Madrid` y se presenta mediante el formato de horas, minutos y segundos.
+
+El aviso incluye una explicación similar a la siguiente:
+
+> Tu habitación está bloqueada temporalmente.
+>
+> Confirma tu reserva antes de las 22:29:06 (hora peninsular española).
+
+Debajo del aviso se sitúa el botón «Confirmar reserva», con el color corporativo y una anchura del 100 % del contenedor.
+
+Un texto secundario informa de que la habitación volverá a estar disponible si se supera el plazo sin confirmar.
 
 ### 4.3. Confirmación completada
 
@@ -248,23 +346,34 @@ Cuando el huésped pulsa «Confirmar reserva» dentro del plazo establecido, la 
 
 Si la operación se completa correctamente, aparece un mensaje verde con el número de referencia.
 
-> Reserva confirmada. Número de reserva: 17.
+> Reserva confirmada. Número de reserva: 20.
 
 Si se intenta repetir la confirmación cuando la reserva ya ha cambiado de estado, la aplicación muestra un aviso informativo.
+
+Mientras el enlace firmado siga vigente, una nueva visita a la página de revisión permite identificar que la reserva ya está confirmada.
 
 ### 4.4. Enlace caducado o no válido
 
 **Vista:** `aplicacion/resources/views/reservas/enlace-no-valido.blade.php`
 
-Cuando el huésped intenta utilizar un enlace caducado o cuya firma es incorrecta, la aplicación presenta una página específica con el siguiente contenido:
+Cuando el huésped utiliza un enlace caducado o cuya firma es incorrecta, la aplicación presenta una pantalla específica con el título «Este enlace ha caducado o no es válido».
 
-> Este enlace ha caducado o no es válido.
->
-> Puedes volver a consultar la disponibilidad para las fechas de tu estancia.
+La pantalla mantiene la misma estructura visual que la página de revisión de la solicitud:
 
-El botón «Consultar disponibilidad» permite regresar al formulario de búsqueda.
+- Cabecera del establecimiento.
+- Fondo gris claro.
+- Tarjeta blanca centrada con bordes redondeados.
+- Icono de reloj mediante SVG.
+- Etiqueta de estado «Enlace no válido».
+- Explicación de las posibles causas.
+- Botón «Consultar disponibilidad».
+- Información adicional para huéspedes que ya hayan confirmado su reserva.
 
-La respuesta conserva el código HTTP `403` y presenta una explicación comprensible para el huésped. El mensaje se refiere a la validez del enlace, puesto que la reserva asociada podría haberse confirmado anteriormente.
+El icono se incluye directamente en el HTML mediante SVG, evitando incorporar dependencias adicionales. Al tratarse de un elemento decorativo, utiliza `aria-hidden="true"`.
+
+Las posibles causas se agrupan en un bloque visualmente diferenciado para facilitar su lectura.
+
+La pantalla conserva el código HTTP `403` y evita mostrar información privada de la reserva. El mensaje se refiere a la validez del enlace, puesto que la solicitud correspondiente podría haberse confirmado anteriormente.
 
 El recorrido completo se describe en [Reserva de una habitación desde el navegador](06_RESERVA_DESDE_NAVEGADOR.md).
 
@@ -374,8 +483,8 @@ Las distintas pantallas utilizan los componentes de alerta de Bootstrap para pro
 | Tipo de mensaje | Clase de Bootstrap | Uso |
 |---|---|---|
 | Operación correcta | `alert-success` | Solicitud registrada, reserva confirmada, cancelación realizada o cambio de estado completado. |
-| Advertencia | `alert-warning` | Habitación ocupada, tarifa incompleta, incidencias de correo o reservas afectadas por mantenimiento. |
-| Error | `alert-danger` | Errores de validación o autenticación. |
+| Advertencia | `alert-warning` | Habitación ocupada, capacidad insuficiente al acceder a una reserva, tarifa incompleta, plazo de confirmación, incidencias de correo o reservas afectadas por mantenimiento. |
+| Error | `alert-danger` | Errores de validación de fechas, ocupación, datos personales o autenticación. |
 | Información neutra | `alert-secondary` | Búsqueda sin habitaciones disponibles y sugerencias de reintento. |
 
 Los mensajes incluyen una explicación textual del resultado y, cuando corresponde, una indicación de la siguiente acción disponible.
@@ -386,14 +495,16 @@ Las comprobaciones de la interfaz combinan la revisión manual desde el navegado
 
 | Área | Comprobación |
 |---|---|
-| Diseño adaptable | Distribución de formularios y tarjetas en diferentes anchuras de pantalla. |
+| Diseño adaptable | Distribución de formularios, tarjetas y resúmenes en diferentes anchuras de pantalla. |
 | Navegación mediante teclado | Acceso a los campos, enlaces y botones mediante el teclado y revisión de los indicadores de foco. |
 | Validación de formularios | Presentación de errores en español y conservación de los datos introducidos. |
-| Disponibilidad | Presentación de habitaciones disponibles, ausencia de resultados y hora de reintento. |
-| Solicitud de reserva | Presentación del resumen, datos del huésped y mensajes posteriores al envío. |
-| Correo electrónico | Visualización del mensaje en Mailpit y acceso al enlace de revisión. |
-| Confirmación | Visualización del resumen y disponibilidad del botón mientras la solicitud permanece vigente. |
-| Enlace caducado | Presentación de la página informativa con respuesta HTTP `403`. |
+| Selección de huéspedes | Introducción de valores enteros positivos y conservación de la ocupación seleccionada. |
+| Disponibilidad | Presentación de habitaciones compatibles, capacidad máxima, ausencia de resultados y hora de reintento. |
+| Solicitud de reserva | Presentación de los datos del titular, resumen de la estancia, ocupación y precio total. |
+| Correo electrónico | Visualización en Mailpit del diseño corporativo, resumen de la estancia y enlace de confirmación. |
+| Revisión de la solicitud | Presentación de la tarjeta, estado, ocupación, precio y hora límite de confirmación. |
+| Confirmación | Disponibilidad del botón mientras la solicitud permanece vigente y presentación del resultado de la operación. |
+| Enlace caducado | Presentación de la pantalla informativa personalizada con respuesta HTTP `403`. |
 | Panel de reservas | Representación de las reservas pendientes, confirmadas, canceladas y caducadas. |
 | Panel de habitaciones | Presentación del estado operativo y de los avisos de mantenimiento. |
 

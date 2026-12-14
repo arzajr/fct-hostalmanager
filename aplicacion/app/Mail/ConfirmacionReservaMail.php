@@ -20,6 +20,7 @@ class ConfirmacionReservaMail extends Mailable
     public function __construct(
         public readonly int $reservaId,
         public readonly string $enlaceConfirmacion,
+        public readonly \stdClass $reserva
     ) {}
 
     /**

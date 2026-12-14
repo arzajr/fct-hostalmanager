@@ -16,7 +16,7 @@ La aplicación permite que los huéspedes soliciten una habitación directamente
 
 El sistema dispone de dos áreas principales:
 
-- **Área pública.** Consulta de disponibilidad, cálculo del precio de la estancia, solicitud de reserva y confirmación mediante correo electrónico.
+- **Área pública.** Consulta de disponibilidad por fechas y número de huéspedes, cálculo del precio de la estancia, solicitud de reserva y confirmación mediante correo electrónico.
 - **Área privada.** Panel de recepción protegido mediante autenticación para consultar y cancelar reservas y gestionar el estado operativo de las habitaciones.
 
 ---
@@ -25,20 +25,19 @@ El sistema dispone de dos áreas principales:
 
 ### Huéspedes
 
-- Consulta de habitaciones disponibles por fechas.
-- Validación de las fechas de entrada y salida.
-- Cálculo del precio total según las tarifas vigentes para cada noche.
-- Solicitud de reserva sin registro obligatorio.
-- Confirmación mediante un enlace temporal firmado enviado por correo electrónico.
-- Plazo de diez minutos para confirmar la solicitud.
-- Liberación automática de la habitación al caducar una solicitud pendiente.
-- Información sobre cuándo volver a consultar la disponibilidad.
+- Búsqueda por fechas de entrada y salida y número de huéspedes.
+- Selección de habitaciones con capacidad suficiente, dando prioridad a las que se ajustan al número de personas.
+- Consulta de la capacidad máxima y posibilidad de volver a la búsqueda sin perder los criterios seleccionados.
+- Cálculo del precio por habitación y noche, con un único titular por reserva.
+- Resumen de la estancia en el formulario, el correo y la página de confirmación.
+- Confirmación mediante un enlace firmado con un plazo de diez minutos desde la solicitud.
+- Liberación automática al vencer el plazo y aviso de cuándo volver a buscar si puede quedar libre una habitación compatible.
 
 ### Personal de recepción
 
 - Inicio y cierre de sesión.
 - Consulta de las reservas del establecimiento.
-- Consulta de los datos de contacto de los huéspedes.
+- Consulta de los datos de contacto de los titulares.
 - Identificación de reservas pendientes, confirmadas, canceladas y solicitudes caducadas.
 - Cancelación de reservas confirmadas o pendientes vigentes.
 - Consulta de habitaciones y tipos de alojamiento.
@@ -49,13 +48,14 @@ El sistema dispone de dos áreas principales:
 
 ## 🔄 Funcionamiento de una reserva
 
-1. El huésped selecciona las fechas de entrada y salida.
-2. La aplicación comprueba la disponibilidad y la cobertura de tarifas.
-3. El huésped selecciona una habitación y consulta el precio total.
-4. Completa el formulario con sus datos de contacto.
-5. HostalManager registra una solicitud pendiente y bloquea la habitación durante diez minutos.
-6. El huésped recibe un correo con un enlace temporal firmado.
-7. Desde el enlace, revisa los datos de la estancia y confirma la reserva.
+1. El huésped elige las fechas e indica cuántas personas se alojarán, incluido el titular.
+2. La aplicación descarta las habitaciones con capacidad insuficiente, comprueba la disponibilidad y verifica que todas las noches tengan tarifa.
+3. El huésped elige una habitación, revisa el precio total e introduce los datos de contacto del titular.
+4. Al recibir el formulario, el servidor vuelve a comprobar la capacidad, la disponibilidad y el precio. Si la solicitud es válida, guarda la ocupación y bloquea la habitación completa durante diez minutos.
+5. El titular recibe un correo con el resumen y abre **Confirmar mi reserva** para revisar los datos y la hora límite.
+6. La reserva pasa a confirmada cuando el titular pulsa **Confirmar reserva** en la página de revisión dentro del plazo.
+
+**Ejemplo.** Para dos noches a 60 € por noche, una habitación doble cuesta 120 € tanto para una persona como para dos. Si la reserva una sola persona, la habitación queda ocupada por completo. Para tres huéspedes, la búsqueda la descarta.
 
 Si el plazo vence antes de que el huésped confirme, la solicitud deja de bloquear la habitación y queda identificada como caducada en el panel de recepción.
 
@@ -86,7 +86,7 @@ La caducidad se calcula mediante la fecha límite almacenada en la reserva. El p
 | Pruebas automatizadas | PHPUnit y herramientas de testing de Laravel |
 | Control de versiones | Git y GitHub |
 
-La interfaz sigue un enfoque de diseño *Mobile First*, con componentes adaptables a dispositivos móviles y pantallas de escritorio.
+La interfaz sigue un enfoque de diseño *Mobile First*, con componentes adaptables a dispositivos móviles y pantallas de escritorio. El correo mantiene los colores y el resumen de la web mediante estilos en línea. Los enlaces caducados o no válidos muestran una página con acceso a una nueva búsqueda, sin datos de la reserva.
 
 ---
 
@@ -104,7 +104,8 @@ HostalManager incorpora las siguientes medidas:
 - Transacciones de base de datos para el registro de huéspedes y reservas.
 - Bloqueo de filas mediante `lockForUpdate()` durante la creación de reservas.
 - Detección de solapamientos entre estancias.
-- Claves foráneas, restricciones de unicidad y comprobación de fechas en MariaDB.
+- Claves foráneas, restricciones de unicidad y restricciones de fechas y ocupación mínima en MariaDB.
+- Validación de la capacidad máxima y de la pertenencia de la habitación y su tipo al mismo establecimiento al reservar.
 - Base de datos independiente para las pruebas automatizadas.
 
 ---
@@ -152,6 +153,8 @@ Las pruebas utilizan una base de datos independiente denominada `testing`, separ
 
 La batería de pruebas incluye comprobaciones sobre:
 
+- Ocupación mínima y máxima, precio por habitación y conservación del número de huéspedes.
+- Filtrado por capacidad, orden de los resultados y avisos de reintento para habitaciones compatibles.
 - Disponibilidad y solapamiento de reservas.
 - Caducidad de solicitudes pendientes.
 - Confirmación mediante enlaces temporales firmados.
@@ -170,13 +173,13 @@ Para ejecutar todas las pruebas desde `aplicacion/`:
 ./vendor/bin/sail artisan test
 ```
 
-### Resultado de la verificación del 12 de diciembre de 2026
+Para ejecutar las ocho pruebas específicas de capacidad y ocupación desde el mismo directorio:
 
-| Indicador | Resultado |
-|---|---:|
-| Pruebas superadas | 24 |
-| Aserciones | 105 |
-| Pruebas fallidas | 0 |
+```bash
+./vendor/bin/sail artisan test --filter=CapacidadHabitacionTest
+```
+
+**Verificación del 14 de diciembre de 2026.** La batería completa finalizó con **32 pruebas superadas y 0 fallidas**.
 
 ---
 
@@ -190,10 +193,11 @@ La documentación técnica está organizada en el directorio [`docs/`](./docs).
 | [02 · Base de datos](./docs/02_BASE_DE_DATOS.md) | Modelo de datos, relaciones, restricciones de integridad, estados y caducidad de reservas. |
 | [03 · Seeders](./docs/03_SEEDERS.md) | Preparación de establecimientos, tipos de habitación, habitaciones, tarifas y cuentas de prueba. |
 | [04 · Lógica de reservas](./docs/04_LOGICA_DE_RESERVAS.md) | Cálculo del precio, detección de solapamientos, disponibilidad y ciclo de vida de una reserva. |
-| [05 · Consulta de disponibilidad](./docs/05_CONSULTA_DE_DISPONIBILIDAD.md) | Búsqueda de habitaciones, validación de fechas y avisos de posibles liberaciones. |
+| [05 · Consulta de disponibilidad](./docs/05_CONSULTA_DE_DISPONIBILIDAD.md) | Búsqueda por fechas y ocupación, ordenación por capacidad y avisos de posibles liberaciones. |
 | [06 · Reserva desde el navegador](./docs/06_RESERVA_DESDE_NAVEGADOR.md) | Solicitud de reserva, protección del formulario, correo electrónico y confirmación de la estancia. |
 | [07 · Panel de recepción](./docs/07_PANEL_DE_RECEPCION.md) | Autenticación, consulta y cancelación de reservas, mantenimiento de habitaciones y aislamiento por establecimiento. |
 | [08 · Interfaz y maquetación](./docs/08_INTERFAZ_MAQUETACION.md) | Diseño adaptable, componentes de Bootstrap, accesibilidad y presentación de las vistas. |
+| [09 · Futuras mejoras](./docs/09_FUTURAS_MEJORAS.md) | Seguimiento de las mejoras de reservas, recepción, interfaz y seguridad, y ampliaciones previstas para versiones posteriores. |
 | [Diario de desarrollo](./docs/diario-desarrollo.md) | Registro cronológico del desarrollo, decisiones técnicas, incidencias y comprobaciones realizadas. |
 
 ---

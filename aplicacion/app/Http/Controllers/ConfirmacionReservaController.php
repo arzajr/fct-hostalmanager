@@ -20,6 +20,7 @@ class ConfirmacionReservaController extends Controller
                 'rooms.number as numero_habitacion',
                 'reservations.check_in',
                 'reservations.check_out',
+                'reservations.guest_count',
                 'reservations.total_price',
                 'reservations.status',
                 'reservations.confirmation_expires_at'

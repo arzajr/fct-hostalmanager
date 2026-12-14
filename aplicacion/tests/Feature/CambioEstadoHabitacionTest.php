@@ -91,6 +91,7 @@ class CambioEstadoHabitacionTest extends TestCase
 
         DB::table('reservations')->insert([
             'guest_id' => $huespedId,
+            'guest_count' => 1,
             'room_id' => $habitacion->id,
             'check_in' => '2026-12-17',
             'check_out' => '2026-12-19',

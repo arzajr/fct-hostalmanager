@@ -13,10 +13,11 @@ class DisponibilidadController extends Controller
 {
     public function index(Request $request, RoomAvailabilityService $disponibilidad, ReservationPriceCalculator $calculador)
     {
-        if ($request->hasAny(['entrada', 'salida'])) {
-            $fechas = $request->validate([
+        if ($request->hasAny(['entrada', 'salida', 'huespedes'])) {
+            $datos = $request->validate([
                 'entrada' => ['required', 'date_format:Y-m-d', 'after_or_equal:today'],
                 'salida' => ['required', 'date_format:Y-m-d', 'after:entrada'],
+                'huespedes' => ['required', 'integer', 'min:1'],
             ], [
                 'entrada.after_or_equal' => 'La fecha de entrada debe ser hoy o posterior.',
                 'entrada.required' => 'Indica la fecha de entrada.',
@@ -24,17 +25,32 @@ class DisponibilidadController extends Controller
                 'entrada.date_format' => 'La fecha de entrada debe tener el formato AAAA-MM-DD.',
                 'salida.date_format' => 'La fecha de salida debe tener el formato AAAA-MM-DD.',
                 'salida.after' => 'La salida debe ser posterior a la entrada.',
+                'huespedes.required' => 'Indica el número de huéspedes.',
+                'huespedes.integer' => 'El número de huéspedes debe ser un número entero.',
+                'huespedes.min' => 'Debe alojarse al menos un huésped.',
             ]);
 
-            $entrada = $fechas['entrada'];
-            $salida = $fechas['salida'];
+            $entrada = $datos['entrada'];
+            $salida = $datos['salida'];
+            $numeroHuespedes = (int) $datos['huespedes'];
 
             $habitaciones = DB::table('rooms')
                 ->join('establishments', 'rooms.establishment_id', '=', 'establishments.id')
+                ->join('room_types', function ($join) {
+                    $join->on('rooms.room_type_id', '=', 'room_types.id')
+                        ->on('rooms.establishment_id', '=', 'room_types.establishment_id');
+                })
                 ->where('establishments.slug', 'hotel-restaurante-las-vegas')
                 ->where('rooms.operational_status', 'active')
+                ->where('room_types.capacity', '>=', $numeroHuespedes)
+                ->orderBy('room_types.capacity')
                 ->orderBy('rooms.number')
-                ->get(['rooms.id', 'rooms.number', 'rooms.room_type_id']);
+                ->get([
+                    'rooms.id',
+                    'rooms.number',
+                    'rooms.room_type_id',
+                    'room_types.capacity',
+                ]);
 
             $disponibles = [];
             $reintentarDesde = null;
@@ -72,6 +88,7 @@ class DisponibilidadController extends Controller
 
             return view('disponibilidad', [
                 'disponibles' => $disponibles,
+                'numeroHuespedes' => $numeroHuespedes,
                 'reintentarDesde' => $disponibles === [] ? $reintentarDesde : null,
             ]);
         }

@@ -35,6 +35,7 @@ class ReservaDesdeNavegadorTest extends TestCase
         $fechas = [
             'entrada' => $entrada->toDateString(),
             'salida' => $entrada->copy()->addDays(2)->toDateString(),
+            'huespedes' => 2,
         ];
 
         $establecimientoId = DB::table('establishments')->insertGetId([
@@ -75,6 +76,7 @@ class ReservaDesdeNavegadorTest extends TestCase
         $formulario->assertOk();
         $formulario->assertViewIs('reservas.create');
         $formulario->assertViewHas('total', 120);
+        $formulario->assertViewHas('numeroHuespedes', 2);
 
         $datosHuesped = [
             'first_name' => 'Ana',
@@ -100,6 +102,7 @@ class ReservaDesdeNavegadorTest extends TestCase
 
         $this->assertDatabaseHas('reservations', [
             'guest_id' => $huespedId,
+            'guest_count' => 2,
             'room_id' => $habitacionId,
             'check_in' => $fechas['entrada'],
             'check_out' => $fechas['salida'],
@@ -142,6 +145,7 @@ class ReservaDesdeNavegadorTest extends TestCase
         $fechas = [
             'entrada' => today()->addDay()->toDateString(),
             'salida' => today()->addDays(3)->toDateString(),
+            'huespedes' => 2,
         ];
 
         $datosHuesped = [
@@ -195,6 +199,7 @@ class ReservaDesdeNavegadorTest extends TestCase
         $fechas = [
             'entrada' => '2026-12-20',
             'salida' => '2026-12-22',
+            'huespedes' => 2,
         ];
 
         $email = 'ana@example.test';
@@ -255,6 +260,7 @@ class ReservaDesdeNavegadorTest extends TestCase
         $fechas = [
             'entrada' => '2026-12-20',
             'salida' => '2026-12-22',
+            'huespedes' => 2,
         ];
 
         $email = 'ana@example.test';

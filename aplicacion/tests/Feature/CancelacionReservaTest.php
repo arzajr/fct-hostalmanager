@@ -57,6 +57,7 @@ class CancelacionReservaTest extends TestCase
 
         $reservaHostalBId = DB::table('reservations')->insertGetId([
             'guest_id' => $huespedId,
+            'guest_count' => 1,
             'room_id' => $habitacionHostalBId,
             'check_in' => '2026-12-17',
             'check_out' => '2026-12-19',
@@ -101,6 +102,7 @@ class CancelacionReservaTest extends TestCase
 
         $reservaId = DB::table('reservations')->insertGetId([
             'guest_id' => $huespedId,
+            'guest_count' => 1,
             'room_id' => $habitacion->id,
             'check_in' => '2026-12-17',
             'check_out' => '2026-12-19',

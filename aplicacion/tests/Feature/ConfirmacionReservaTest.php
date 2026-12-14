@@ -131,7 +131,8 @@ class ConfirmacionReservaTest extends TestCase
             $huespedId,
             $habitacionId,
             '2026-12-20',
-            '2026-12-22'
+            '2026-12-22',
+            2
         );
 
         $caducidad = DB::table('reservations')

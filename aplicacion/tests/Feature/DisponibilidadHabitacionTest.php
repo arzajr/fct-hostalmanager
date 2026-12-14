@@ -67,6 +67,7 @@ class DisponibilidadHabitacionTest extends TestCase
         $respuesta = $this->get(route('disponibilidad', [
             'entrada' => '2026-12-20',
             'salida' => '2026-12-22',
+            'huespedes' => 2,
         ]));
 
         $respuesta->assertOk();
@@ -88,6 +89,7 @@ class DisponibilidadHabitacionTest extends TestCase
         $respuesta = $this->get(route('disponibilidad', [
             'entrada' => '2026-12-20',
             'salida' => '2026-12-22',
+            'huespedes' => 2,
         ]));
 
         $respuesta->assertOk();
@@ -117,6 +119,7 @@ class DisponibilidadHabitacionTest extends TestCase
 
         DB::table('reservations')->insert([
             'guest_id' => $huespedId,
+            'guest_count' => 1,
             'room_id' => $habitacionId,
             'check_in' => '2026-12-20',
             'check_out' => '2026-12-22',

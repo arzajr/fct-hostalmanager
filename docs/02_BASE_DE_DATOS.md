@@ -12,7 +12,7 @@ El modelo de alojamiento comprende siete tablas:
 | `room_types` | Define los tipos de habitación y su capacidad en cada establecimiento. |
 | `rooms` | Identifica las habitaciones físicas y su estado operativo. |
 | `guests` | Guarda los datos de contacto facilitados por el huésped. |
-| `reservations` | Vincula al huésped con una habitación, unas fechas, un importe y un estado. |
+| `reservations` | Vincula al titular de la reserva con una habitación, unas fechas de estancia, un número de huéspedes, un importe y un estado. |
 | `room_rates` | Define los precios por noche y sus periodos de vigencia. |
 | `users` | Vincula las cuentas del personal con su establecimiento y su rol. |
 
@@ -55,6 +55,17 @@ Los seeders utilizan esas mismas parejas para localizar los registros con `updat
 
 `rooms.establishment_id` permite listar las habitaciones de un establecimiento sin consultar `room_types`. Las dos claves foráneas de `rooms` comprueban por separado que existen el establecimiento y el tipo. Por tanto, el esquema permite asignar a una habitación del hotel A un tipo que pertenece al hotel B. En ese caso, la capacidad y las tarifas consultadas a través del tipo corresponderían al hotel B.
 
+Las consultas de disponibilidad, acceso al formulario y creación de reservas
+comprueban que la habitación y su tipo pertenecen al mismo establecimiento
+mediante un `JOIN` con dos condiciones:
+
+- `rooms.room_type_id = room_types.id`.
+- `rooms.establishment_id = room_types.establishment_id`.
+
+Esta comprobación evita utilizar la capacidad o las tarifas de un tipo de
+habitación perteneciente a otro establecimiento durante el recorrido de
+reserva.
+
 La validación prevista en Laravel consiste en buscar el tipo por su `id` y por el `establishment_id` de la habitación antes de crearla, cambiar su tipo o trasladarla. También queda pendiente impedir el traslado de un tipo a otro establecimiento mientras tenga habitaciones asignadas.
 
 Para extender esta garantía a las escrituras directas en MariaDB, una opción sería vincular `(establishment_id, room_type_id)` de `rooms` con `(establishment_id, id)` de `room_types` mediante una clave foránea compuesta.
@@ -68,7 +79,8 @@ Cada fila de `reservations` representa una estancia solicitada para una habitaci
 | Columna de `reservations` | Definición |
 |---|---|
 | `id` | Identificador de la reserva. Se utiliza como número de referencia para el huésped y recepción. |
-| `guest_id` | Clave foránea a `guests.id`. Identifica la ficha de contacto asociada a la solicitud. |
+| `guest_id` | Clave foránea a `guests.id`. Identifica al titular de la reserva y su ficha de contacto. |
+| `guest_count` | Entero pequeño sin signo (`SMALLINT UNSIGNED`), obligatorio y sin valor predeterminado. Almacena el número total de huéspedes de la estancia, incluido el titular. |
 | `room_id` | Clave foránea a `rooms.id`. Una habitación puede aparecer en varias reservas a lo largo del tiempo. |
 | `check_in` | Fecha de entrada. Es el primer día de la estancia. |
 | `check_out` | Fecha de salida. La última noche ocupada es la anterior a esta fecha. |
@@ -79,6 +91,45 @@ Cada fila de `reservations` representa una estancia solicitada para una habitaci
 | `created_at`, `updated_at` | Marcas de creación y última actualización del registro. |
 
 La restricción `chk_reservations_dates` exige que `check_out > check_in` tanto al insertar como al actualizar una reserva. La estancia mínima es de una noche.
+
+### Ocupación y capacidad de las habitaciones
+
+El modelo distingue entre la capacidad máxima de una habitación y la
+ocupación solicitada para una estancia.
+
+| Campo | Responsabilidad |
+|---|---|
+| `room_types.capacity` | Número máximo de personas que admite una habitación de ese tipo. |
+| `reservations.guest_count` | Número de personas que se alojarán durante una reserva concreta. |
+| `reservations.guest_id` | Identificador del titular de la reserva. |
+
+Una habitación doble con capacidad para dos personas puede reservarse
+para uno o dos huéspedes. En ambos casos se ocupa la habitación completa
+y se mantiene la tarifa establecida por habitación y noche.
+
+Cada reserva dispone de un único titular. El número de huéspedes incluye
+al titular y a sus acompañantes, sin almacenar todavía los datos
+individuales de estos últimos.
+
+La restricción `chk_reservations_guest_count` garantiza en MariaDB que
+la ocupación sea igual o superior a uno:
+
+`CHECK (guest_count >= 1)`
+
+La comprobación del límite superior se realiza en `ReservationService`
+dentro de la transacción de creación de la reserva, comparando la
+ocupación solicitada con la capacidad del tipo de habitación asociado.
+
+La migración `2026_12_14_182315_add_guest_count_to_reservations_table.php`
+incorpora la columna a las reservas existentes mediante cuatro operaciones:
+
+1. Creación temporal de la columna admitiendo valores nulos.
+2. Asignación de un huésped a las reservas de prueba anteriores.
+3. Conversión de la columna en obligatoria y sin valor predeterminado.
+4. Incorporación de la restricción de ocupación mínima.
+
+Esta estrategia permite conservar los registros anteriores y exige que
+las nuevas reservas indiquen explícitamente su ocupación.
 
 ### Plazo y fecha de confirmación
 
@@ -152,7 +203,12 @@ Si el servidor de correo rechaza el envío con una respuesta SMTP `5xx`, la apli
 
 ### Hora de reintento en la búsqueda
 
-Cuando una búsqueda queda sin resultados, la aplicación puede indicar a partir de qué hora conviene volver a consultar. Para calcularla considera habitaciones activas, con tarifa para toda la estancia y cuyo único impedimento sean solicitudes pendientes vigentes.
+Cuando una búsqueda queda sin resultados, la aplicación puede indicar a partir de qué hora conviene volver a consultar. Para calcularla
+considera habitaciones activas, con capacidad suficiente para el número de huéspedes solicitado, tarifas disponibles para toda la estancia y cuyo único impedimento sean solicitudes pendientes vigentes.
+
+Una habitación cuya capacidad sea inferior a la ocupación solicitada
+queda excluida del cálculo, aunque tenga una solicitud pendiente próxima
+a caducar.
 
 Si varias solicitudes pendientes bloquean distintas noches de una misma habitación, se toma **la última caducidad de esa habitación**. Si hay varias habitaciones candidatas, se muestra **la primera de esas horas**. La hora es orientativa porque cualquiera de los huéspedes podría confirmar antes de que venza su plazo.
 
