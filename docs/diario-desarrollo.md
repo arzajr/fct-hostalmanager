@@ -1066,3 +1066,41 @@ También organicé las propuestas de evolución del proyecto en el documento [Fu
 Durante la revisión de la interfaz identifiqué varias mejoras adicionales, entre ellas la unificación de los colores de los estados, la altura del campo de huéspedes, la diferenciación de los mensajes de capacidad insuficiente y el cambio del texto del botón inicial a «Solicitar reserva» para distinguirlo de la confirmación definitiva.
 
 El siguiente objetivo es incorporar la ocupación a las tarjetas del panel de recepción y comprobar que el personal pueda consultar esta información manteniendo el aislamiento entre establecimientos.
+
+## 15 de diciembre de 2026 · Ampliación del catálogo de habitaciones y reorganización de los seeders
+
+Amplié los datos de demostración del Hotel Restaurante Las Vegas para poder comprobar el funcionamiento de la búsqueda con distintas capacidades, precios y varias habitaciones de un mismo tipo.
+
+### Catálogo de habitaciones
+
+Creé `RoomCatalogSeeder` para centralizar la carga de los tipos de habitación, las habitaciones físicas y sus tarifas.
+
+| Tipo | Habitaciones | Capacidad | Precio por noche |
+|---|---|---:|---:|
+| Individual | 101, 102 y 103 | 1 | 40 € |
+| Doble | 201, 202, 203 y 204 | 2 | 60 € |
+| Triple | 301 y 302 | 3 | 80 € |
+
+El catálogo dispone de nueve habitaciones y diecisiete plazas. Preparé tarifas anuales para 2026 y 2027, manteniendo el precio por habitación y noche.
+
+### Integridad y repetición de la carga
+
+Utilicé una transacción para evitar que un error dejase el catálogo parcialmente actualizado. También incorporé comprobaciones para conservar el estado operativo de las habitaciones existentes y detectar incompatibilidades entre tipos de habitación o periodos de tarifa.
+
+Desde Laravel Tinker comprobé las habitaciones, sus capacidades, sus estados y las tarifas correspondientes. Después repetí la ejecución del seeder y verifiqué que se mantenían tres tipos de habitación, nueve habitaciones físicas y seis tarifas, sin generar duplicados.
+
+### Reorganización de los seeders
+
+Comprobé las referencias a los seeders anteriores antes de eliminar `RoomTypeSeeder`, `RoomSeeder` y `RoomRateSeeder`, cuyas funciones quedaron integradas en `RoomCatalogSeeder`.
+
+Actualicé `DatabaseSeeder` para ejecutar la carga del establecimiento y del catálogo. Incorporé también `StaffUserSeeder` exclusivamente en el entorno local, evitando que las pruebas automatizadas soliciten una contraseña durante la preparación de sus datos.
+
+Durante esta modificación detecté que el método `getInput()` no estaba disponible en el comando utilizado por Laravel. Resolví la incidencia simplificando la condición mediante `app()->environment('local')`.
+
+### Verificación y documentación
+
+Ejecuté la carga completa mediante `sail artisan db:seed` y comprobé que los tres seeders finalizaron correctamente.
+
+Posteriormente ejecuté la batería completa de pruebas automatizadas con `sail artisan test`, obteniendo 32 pruebas superadas y 129 aserciones, sin errores.
+
+Actualicé la documentación de [datos de prueba](03_SEEDERS.md) y el seguimiento de [futuras mejoras](09_FUTURAS_MEJORAS.md).

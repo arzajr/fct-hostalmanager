@@ -86,7 +86,12 @@
                             {{ $reserva->first_name }} {{ $reserva->last_name }}
                         </h2>
 
-                        <p class="mb-3">Habitación {{ $reserva->room_number }}</p>
+                        <p class="mb-3">
+                            Habitación {{ $reserva->room_number }}
+                            ·
+                            {{ $reserva->guest_count }}
+                            {{ (int) $reserva->guest_count === 1 ? 'huésped' : 'huéspedes' }}
+                        </p>
 
                         <dl class="row mb-0">
                             <dt class="col-5">Entrada</dt>

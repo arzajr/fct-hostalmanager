@@ -2,7 +2,6 @@
 
 namespace Database\Seeders;
 
-use App\Models\User;
 use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 
@@ -15,13 +14,13 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
-        // User::factory(10)->create();
-
         $this->call([
             EstablishmentSeeder::class,
-            RoomTypeSeeder::class,
-            RoomSeeder::class,
-            RoomRateSeeder::class,
+            RoomCatalogSeeder::class,
         ]);
+
+        if (app()->environment('local')) {
+            $this->call(StaffUserSeeder::class);
+        }
     }
 }

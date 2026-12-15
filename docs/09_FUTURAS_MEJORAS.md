@@ -1,12 +1,12 @@
 # Futuras mejoras de HostalManager
 
-**Última revisión · 14 de diciembre de 2026**
+**Última revisión · 15 de diciembre de 2026**
 
 Este documento recoge las mejoras previstas para el sistema de reservas de habitaciones. Los tres primeros bloques tienen prioridad para la entrega de la FCT. El cuarto reúne ampliaciones para versiones posteriores.
 
 Las casillas marcadas indican funciones ya comprobadas. Las pendientes incluyen propuestas que todavía requieren una decisión de diseño. El orden puede cambiar según el tiempo disponible y los resultados de las pruebas.
 
-**Siguiente tarea:** mostrar el número de huéspedes en las tarjetas de reservas de recepción y comprobar que cada establecimiento solo puede consultar sus propias reservas.
+**Siguiente tarea:** mostrar el tipo de habitación, la descripción, los servicios y las fotografías disponibles en los resultados de disponibilidad.
 
 ## 1. Funcionalidades de reservas y recepción
 
@@ -20,14 +20,14 @@ Las casillas marcadas indican funciones ya comprobadas. Las pendientes incluyen 
 - [x] Conservar las fechas y la ocupación al volver a la búsqueda, incluso si falla el envío del correo.
 - [x] Mostrar la ocupación en el formulario de reserva, el correo y la página de confirmación.
 - [x] Excluir del aviso de reintento las habitaciones que no pueden alojar al grupo.
-- [ ] Mostrar la ocupación en cada tarjeta de recepción, junto a la habitación y las fechas. Utilizar «1 huésped» o «2 huéspedes» según corresponda.
+- [x] Mostrar la ocupación en cada tarjeta de recepción, junto a la habitación y las fechas. Utilizar «1 huésped» o «2 huéspedes» según corresponda.
 - [ ] Añadir una prueba del panel que compruebe la ocupación mostrada y el aislamiento entre establecimientos.
 
 **Ejemplo de comprobación.** Una reserva para una persona en una habitación doble debe mostrar «1 huésped» en recepción. La segunda plaza no se ofrece por separado. La reserva bloquea la habitación completa mientras esté confirmada o pendiente dentro de plazo.
 
 ### 1.2. Catálogo y precios
 
-- [ ] Preparar datos de demostración con habitaciones individuales, dobles y triples, sus tarifas y varias habitaciones de un mismo tipo.
+- [x] Preparar datos de demostración con habitaciones individuales, dobles y triples, sus tarifas y varias habitaciones de un mismo tipo.
 - [ ] Mostrar el tipo, la descripción, los servicios y las fotografías disponibles. Incorporar textos alternativos a las imágenes informativas.
 - [ ] Mostrar en cada resultado el número de noches y el precio total antes de abrir el formulario. Aprovechar el cálculo que ya realiza la búsqueda.
 - [ ] Comprobar que el precio mostrado coincide con el resumen cuando las tarifas se mantienen y que una estancia sin tarifa completa queda excluida.
@@ -146,6 +146,7 @@ Para añadir una idea, indicar a quién beneficia y cómo se comprobará el resu
 ### Documentación relacionada
 
 - [Base de datos](02_BASE_DE_DATOS.md)
+- [Datos de prueba](03_SEEDERS.md)
 - [Lógica de reservas](04_LOGICA_DE_RESERVAS.md)
 - [Consulta de disponibilidad](05_CONSULTA_DE_DISPONIBILIDAD.md)
 - [Reserva desde el navegador](06_RESERVA_DESDE_NAVEGADOR.md)
