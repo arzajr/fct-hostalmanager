@@ -1104,3 +1104,70 @@ Ejecuté la carga completa mediante `sail artisan db:seed` y comprobé que los t
 Posteriormente ejecuté la batería completa de pruebas automatizadas con `sail artisan test`, obteniendo 32 pruebas superadas y 129 aserciones, sin errores.
 
 Actualicé la documentación de [datos de prueba](03_SEEDERS.md) y el seguimiento de [futuras mejoras](09_FUTURAS_MEJORAS.md).
+
+## 15 de diciembre de 2026 · Fotografías, servicios y descripciones individuales de las habitaciones
+
+Amplié el modelo de datos para preparar la presentación visual de las habitaciones en los resultados de disponibilidad.
+
+Puesto que HostalManager permite reservar habitaciones físicas concretas, decidí asociar las fotografías y los servicios a cada habitación. Dos habitaciones del mismo tipo pueden compartir capacidad y tarifa, pero presentar diferencias en su distribución, equipamiento o vistas.
+
+### Ampliación del modelo relacional
+
+Creé y ejecuté tres migraciones para incorporar las siguientes tablas:
+
+| Tabla | Finalidad |
+|---|---|
+| `amenities` | Catálogo común de servicios y equipamiento. |
+| `room_images` | Fotografías, textos alternativos y orden de presentación de cada habitación. |
+| `amenity_room` | Asociación entre habitaciones y servicios mediante una relación muchos a muchos. |
+
+En `room_images` establecí una restricción de unicidad compuesta sobre `room_id` y `position` para evitar que dos fotografías de una misma habitación ocupen la misma posición.
+
+En `amenity_room` utilicé una clave primaria compuesta por `amenity_id` y `room_id`, evitando asignaciones duplicadas.
+
+Definí el borrado en cascada para las fotografías y asociaciones vinculadas a una habitación. También restringí el borrado de servicios mientras permanezcan asignados a alguna habitación.
+
+Mantuve la descripción general en `room_types.description` y aproveché el campo opcional `rooms.description` para recoger las particularidades de cada habitación física.
+
+### Preparación de las imágenes de demostración
+
+Generé mediante inteligencia artificial 27 imágenes destinadas exclusivamente a la demostración del proyecto, manteniendo una estética común e introduciendo diferencias entre las habitaciones.
+
+Preparé tres fotografías por habitación:
+
+- Vista general.
+- Vista frontal del dormitorio.
+- Cuarto de baño.
+
+Las imágenes se convirtieron al formato WebP con una resolución de 750 × 500 píxeles y se organizaron en `public/images/rooms/`, utilizando una carpeta por número de habitación.
+
+En la base de datos almacené las rutas relativas, los textos alternativos y el orden de presentación de las fotografías.
+
+### Creación de RoomDetailsSeeder
+
+Creé `RoomDetailsSeeder` para cargar las descripciones individuales, las fotografías y los servicios de las habitaciones, manteniendo separada esta responsabilidad de la creación del catálogo y sus tarifas.
+
+Antes de realizar las inserciones, el seeder comprueba la existencia de las habitaciones y de los archivos de imagen correspondientes.
+
+Agrupé las operaciones de escritura en una transacción e incorporé comprobaciones para evitar duplicados, conservar las descripciones existentes y detectar posibles conflictos entre las posiciones de las fotografías.
+
+Posteriormente integré `RoomDetailsSeeder` en `DatabaseSeeder`, inmediatamente después de `RoomCatalogSeeder`.
+
+### Comprobaciones realizadas
+
+Desde Laravel Tinker comprobé los registros correspondientes al establecimiento de demostración.
+
+| Elemento | Resultado |
+|---|---:|
+| Habitaciones con descripción individual | 9 |
+| Fotografías | 27 |
+| Servicios diferentes | 12 |
+| Asociaciones entre habitaciones y servicios | 83 |
+
+Utilicé la habitación 201 como ejemplo para comprobar las relaciones entre las nuevas tablas. Recuperé su descripción general e individual, sus tres fotografías ordenadas y los once servicios asociados mediante la tabla intermedia.
+
+Finalmente ejecuté la carga completa de seeders y la batería de pruebas automatizadas, que finalizaron correctamente.
+
+Actualicé la documentación de [base de datos](02_BASE_DE_DATOS.md) y [datos de prueba](03_SEEDERS.md).
+
+Queda pendiente integrar esta información en los resultados de disponibilidad y actualizar los diagramas de la base de datos de la memoria técnica.

@@ -17,6 +17,7 @@ class DatabaseSeeder extends Seeder
         $this->call([
             EstablishmentSeeder::class,
             RoomCatalogSeeder::class,
+            RoomDetailsSeeder::class,
         ]);
 
         if (app()->environment('local')) {
