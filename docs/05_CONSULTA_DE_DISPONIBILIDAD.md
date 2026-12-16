@@ -4,7 +4,7 @@
 
 La portada (`/`) redirige a `/disponibilidad`. Desde esa página, cualquier visitante puede consultar las habitaciones del Hotel Restaurante Las Vegas sin iniciar sesión.
 
-El formulario permite introducir tres criterios de búsqueda:
+El formulario recoge tres criterios de búsqueda.
 
 | Campo | Descripción |
 |---|---|
@@ -16,15 +16,15 @@ En la primera visita, los campos de entrada y salida aparecen vacíos y el núme
 
 ![Formulario de disponibilidad con fechas y número de huéspedes](capturas/disponibilidad/disponibilidad-1.png)
 
-Al pulsar **Buscar habitaciones**, el navegador envía los tres parámetros mediante una petición `GET`. Por ejemplo, una consulta para dos huéspedes del 17 al 19 de diciembre de 2026 genera esta dirección:
+Al pulsar **Buscar habitaciones**, el navegador envía los tres parámetros mediante una petición `GET`. Por ejemplo, una consulta para dos huéspedes del 10 al 12 de enero de 2027 genera la siguiente dirección.
 
 ```text
-/disponibilidad?entrada=2026-12-17&salida=2026-12-19&huespedes=2
+/disponibilidad?entrada=2027-01-10&salida=2027-01-12&huespedes=2
 ```
 
 El formulario conserva los criterios introducidos después de realizar la búsqueda.
 
-Para aparecer en los resultados, una habitación debe cumplir las siguientes condiciones:
+Para aparecer en los resultados, una habitación debe cumplir las siguientes condiciones.
 
 - Pertenecer al establecimiento consultado.
 - Encontrarse en estado operativo activo.
@@ -32,9 +32,26 @@ Para aparecer en los resultados, una habitación debe cumplir las siguientes con
 - Tener libres todas las noches de la estancia.
 - Contar con exactamente una tarifa aplicable a cada noche.
 
-Los resultados muestran las fechas y el número de huéspedes solicitados. Cada habitación disponible presenta su número, su capacidad máxima y un enlace **Reservar**.
+### Resultados de la búsqueda
 
-Las habitaciones cuya capacidad coincide con la ocupación solicitada se muestran primero. Las habitaciones de mayor capacidad permanecen disponibles como alternativas.
+El resumen muestra las fechas de entrada y salida, el número de huéspedes y el número de noches. Las habitaciones que coinciden con la ocupación solicitada aparecen primero. Las de mayor capacidad se ofrecen a continuación, ordenadas por capacidad y número de habitación.
+
+Cada tarjeta permite comparar las opciones antes de abrir el formulario de reserva.
+
+| Zona de la tarjeta | Información y acciones |
+|---|---|
+| Galería | Fotografías de la habitación ordenadas por posición. La primera sirve de portada. Al pulsar una fotografía, el visor se abre en esa misma imagen. |
+| Información | Número, tipo, capacidad máxima, descripción general del tipo y descripción individual, cuando están disponibles. |
+| Servicios y equipamiento | Servicios asignados a la habitación. Los destacados se muestran primero y se distinguen mediante el color y el grosor del texto. |
+| Precio y reserva | Importe total de la estancia en euros, número de noches, ocupación solicitada y enlace **Reservar**. |
+
+Por ejemplo, para dos huéspedes del 10 al 12 de enero de 2027, la habitación doble `201` cuesta **120,00 €** y una triple cuesta **160,00 €**. El precio se calcula por habitación y noche. La habitación se reserva completa aunque quede una plaza libre.
+
+En móvil, la fotografía aparece encima de la información y del precio. A partir de 992 px, la tarjeta se distribuye en tres columnas. La galería admite navegación manual mediante flechas, indicadores y gestos táctiles. El visor ampliado permite utilizar también las flechas del teclado y se cierra con el botón de cierre, la tecla Escape o una pulsación fuera de la ventana.
+
+Las fotografías de demostración se generaron con inteligencia artificial. Los recursos y sus rutas se describen en [Datos de prueba](03_SEEDERS.md). La presentación del catálogo se desarrolla en [Interfaz y maquetación](08_INTERFAZ_MAQUETACION.md).
+
+### Paso al formulario de reserva
 
 El enlace de reserva conserva las fechas y el número de huéspedes seleccionados. Consultar la disponibilidad no bloquea la habitación. El bloqueo comienza cuando se guarda una solicitud de reserva pendiente.
 
@@ -64,7 +81,7 @@ La consulta filtra las habitaciones pertenecientes al establecimiento `hotel-res
 
 La relación entre la habitación y su tipo comprueba también que ambos registros pertenezcan al mismo establecimiento.
 
-Las habitaciones que superan estos filtros se ordenan siguiendo dos criterios:
+Las habitaciones que superan estos filtros se ordenan siguiendo dos criterios.
 
 1. Capacidad máxima ascendente.
 2. Número de habitación ascendente en caso de igualdad de capacidad.
@@ -73,7 +90,7 @@ Este orden permite ofrecer primero las habitaciones que mejor se ajustan a la oc
 
 ### Comprobación de disponibilidad y tarifas
 
-Para cada habitación seleccionada se realizan las siguientes comprobaciones:
+Para cada habitación seleccionada se realizan las siguientes comprobaciones.
 
 1. `RoomAvailabilityService::estaDisponible()` determina si alguna reserva bloquea las fechas solicitadas y comprueba el estado operativo de la habitación.
 2. Si la habitación está ocupada, `posibleLiberacionPorCaducidad()` determina si el vencimiento de solicitudes pendientes podría dejar libre toda la estancia.
@@ -81,28 +98,58 @@ Para cada habitación seleccionada se realizan las siguientes comprobaciones:
 
 Si falta una tarifa o coinciden varias para alguna noche, el controlador descarta esa habitación.
 
+### Número de noches y precio total
+
+El controlador convierte las fechas en objetos `DateTimeImmutable` y calcula una sola vez el número de noches, común a todas las habitaciones de la búsqueda.
+
+```php
+$numeroNoches = $primeraNoche->diff($fechaSalida)->days;
+```
+
+Para cada habitación libre, el controlador conserva en `$habitacion->precio_total` el importe devuelto por `ReservationPriceCalculator::calculate()` al comprobar las tarifas. Así, la tarjeta muestra el total de todas las noches, incluso si durante la estancia cambia el precio. Blade da formato al importe con dos decimales y el símbolo del euro.
+
+La consulta de disponibilidad no fija el precio de la reserva. Si las tarifas se mantienen, el resumen del formulario debe mostrar el mismo importe que la tarjeta. El total se guarda en `reservations.total_price` al registrar la solicitud.
+
+### Recuperación de fotografías y servicios
+
+La consulta inicial obtiene `room_types.name` como `tipo`, `room_types.description` como `descripcion_general` y `rooms.description` como `descripcion_individual`. Los alias permiten distinguir las dos columnas llamadas `description`.
+
+Una vez filtradas las habitaciones, el controlador extrae sus identificadores mediante `collect($disponibles)->pluck('id')`. Utiliza esos identificadores en dos consultas adicionales para el conjunto de resultados.
+
+| Datos | Consulta | Orden |
+|---|---|---|
+| Fotografías | `room_images` filtrada por `room_id` mediante `whereIn()`. Recupera la ruta, el texto alternativo y la posición. | Posición ascendente dentro de cada habitación. |
+| Servicios | `amenity_room` enlazada con `amenities` mediante `amenity_id` y filtrada por los identificadores de las habitaciones disponibles. | Nombre ascendente. Después se sitúan primero los servicios destacados. |
+
+En ambas consultas, `groupBy('room_id')` se ejecuta después de `get()` y agrupa las filas en memoria. El controlador asigna a cada habitación sus colecciones `imagenes` y `servicios`. El número de consultas para estos dos recursos se mantiene aunque aumente el número de resultados. Las comprobaciones de disponibilidad y tarifas se realizan por separado.
+
+El controlador marca como destacados el balcón, las vistas a la montaña, el aire acondicionado, el escritorio y el secador de pelo cuando están asignados a la habitación. La selección se basa en los nombres de los servicios.
+
+Si una habitación carece de imágenes o servicios, recibe una colección vacía y sigue siendo reservable si cumple los demás requisitos. La vista muestra «Fotografía no disponible» cuando falta la galería y omite el listado de servicios si está vacío. Los controles de navegación solo aparecen cuando hay más de una fotografía.
+
 ### Presentación de los resultados
 
-Después de una búsqueda válida, el controlador devuelve la vista `disponibilidad.blade.php` con las siguientes variables:
+Después de una búsqueda válida, el controlador devuelve la vista `disponibilidad.blade.php` con las siguientes variables.
 
 | Variable | Contenido |
 |---|---|
 | `$disponibles` | Habitaciones que cumplen todos los requisitos de la búsqueda. |
 | `$numeroHuespedes` | Ocupación solicitada por el usuario. |
+| `$numeroNoches` | Diferencia en días entre las fechas de entrada y salida. |
 | `$reintentarDesde` | Primera fecha y hora de posible liberación cuando no existen resultados disponibles y hay solicitudes pendientes que podrían caducar. |
 
 En la primera visita, `@isset($disponibles)` permite mostrar únicamente el formulario sin anunciar una búsqueda sin resultados.
 
 ### Qué reservas bloquean las fechas
 
-Una reserva existente comparte alguna noche con la estancia solicitada cuando se cumplen las dos condiciones siguientes:
+Una reserva existente comparte alguna noche con la estancia solicitada cuando se cumplen las dos condiciones siguientes.
 
 ```text
 check_out > entrada solicitada
 check_in  < salida solicitada
 ```
 
-Para la misma habitación y fechas solapadas se aplica esta regla:
+Para la misma habitación y fechas solapadas se aplica esta regla.
 
 | Situación de la reserva existente | ¿Bloquea la habitación? |
 |---|---|
@@ -117,16 +164,16 @@ Las reglas de solapamiento, caducidad y cálculo del precio se detallan en [Lóg
 
 ## 3. Qué ve el huésped cuando no hay habitaciones
 
-Ante una búsqueda válida sin resultados, la página muestra el mensaje **«No hay habitaciones disponibles para las fechas y el número de huéspedes seleccionados.»**.
+Ante una búsqueda válida sin resultados, la página muestra el mensaje **«No hay habitaciones disponibles para las fechas y el número de huéspedes seleccionados»**.
 
 La indicación adicional depende de si alguna habitación con capacidad suficiente podría quedar libre durante toda la estancia.
 
 | Situación | Indicación al huésped |
 |---|---|
-| Existe una habitación activa con capacidad suficiente, tarifas completas y únicamente bloqueada por solicitudes pendientes vigentes. | «Hay solicitudes pendientes de confirmación. Puedes volver a consultar la disponibilidad a partir de las …». |
-| Todas las habitaciones compatibles tienen reservas confirmadas o se encuentran en mantenimiento. | «Prueba con otras fechas.». |
-| Las habitaciones compatibles carecen de tarifas para alguna noche. | «Prueba con otras fechas.». |
-| Ninguna habitación dispone de capacidad suficiente para la ocupación solicitada. | «Prueba con otras fechas.». |
+| Existe una habitación activa con capacidad suficiente, tarifas completas y únicamente bloqueada por solicitudes pendientes vigentes. | «Hay solicitudes pendientes de confirmación. Puedes volver a consultar la disponibilidad a partir de las …» |
+| Todas las habitaciones compatibles tienen reservas confirmadas o se encuentran en mantenimiento. | «Prueba con otras fechas.» |
+| Las habitaciones compatibles carecen de tarifas para alguna noche. | «Prueba con otras fechas.» |
+| Ninguna habitación dispone de capacidad suficiente para la ocupación solicitada. | «Prueba con otras fechas.» |
 
 Las habitaciones con capacidad insuficiente quedan excluidas del cálculo de posibles liberaciones, independientemente de las reservas que tengan asociadas.
 
@@ -140,13 +187,15 @@ La vista muestra la hora local del hotel (`Europe/Madrid`) con horas, minutos y 
 
 ## 4. Pruebas desde el navegador
 
-Las siguientes comprobaciones conservan los ejemplos utilizados durante el desarrollo. En las pruebas de diciembre de 2026, la reserva **n.º 4** ocupaba la habitación **201** del **15 al 17 de diciembre**. La estancia comprendía las noches del 15 y del 16.
+Los apartados 4.1 a 4.3, 4.5 y 4.6 conservan ejemplos y capturas de la versión inicial. En aquel entorno, la reserva **n.º 4** ocupaba la habitación **201** del **15 al 17 de diciembre de 2026**. Las pruebas actuales de precios, galería y navegación utilizan el catálogo de nueve habitaciones y las tarifas de 2026 y 2027.
+
+Para repetir las comprobaciones, utiliza fechas de entrada que sigan siendo válidas en el momento de la prueba. Los precios indicados presuponen que se mantienen las tarifas de demostración.
 
 ### 4.1. Búsqueda durante una estancia confirmada
 
 **Entrada:** 15/12/2026 · **Salida:** 17/12/2026
 
-La habitación 201 quedó fuera del resultado porque las noches solicitadas coincidían con las de la reserva confirmada. La página mostró «No hay habitaciones disponibles para estas fechas.».
+La habitación 201 quedó fuera del resultado porque las noches solicitadas coincidían con las de la reserva confirmada. La página mostró «No hay habitaciones disponibles para estas fechas».
 
 ![Consulta del 15 al 17 de diciembre sin habitaciones disponibles](capturas/disponibilidad/disponibilidad-2.png)
 
@@ -164,17 +213,21 @@ La captura corresponde al momento en que la habitación todavía estaba libre pa
 
 **Entrada:** 17/12/2026 · **Salida:** 17/12/2026
 
-El formulario mostró «La salida debe ser posterior a la entrada.». Ambos campos conservaron el día 17, lo que permitió corregir la salida sin volver a introducir la entrada.
+El formulario mostró «La salida debe ser posterior a la entrada». Ambos campos conservaron el día 17, lo que permitió corregir la salida sin volver a introducir la entrada.
 
 ![Formulario con el 17 de diciembre en ambos campos y el error de fecha de salida](capturas/disponibilidad/disponibilidad-4.png)
 
-### 4.4. Estancia con una noche sin tarifa
+### 4.4. Cambio de año y cobertura de tarifas
 
-**Entrada:** 30/12/2026 · **Salida:** 02/01/2027
+Se consultaron estancias para dos huéspedes con habitaciones libres y operativas. La tarifa de la doble es de 60 € por noche y la de la triple, de 80 €. El catálogo de demostración cubre hasta el 31 de diciembre de 2027, incluido.
 
-La estancia comprendía las noches del 30 y del 31 de diciembre y la del 1 de enero. La tarifa del tipo Doble cubría las dos noches de diciembre, pero faltaba el precio del 1 de enero. La habitación 201 quedó fuera de los resultados.
+| Entrada | Salida | Noches | Resultado observado |
+|---|---|---:|---|
+| 30/12/2026 | 02/01/2027 | 3 | Dos noches de 2026 y una de 2027. La doble cuesta 180,00 € y la triple, 240,00 €. |
+| 31/12/2027 | 01/01/2028 | 1 | Se cobra únicamente la noche del 31 de diciembre. La doble cuesta 60,00 € y la triple, 80,00 €. |
+| 31/12/2027 | 02/01/2028 | 2 | Falta la tarifa de la noche del 1 de enero de 2028. La búsqueda excluye las habitaciones afectadas. |
 
-Con la regla de reintento, esta habitación tampoco puede dar lugar a una hora sugerida: aunque todas las noches quedasen libres, seguiría faltando una tarifa.
+Los dos últimos casos difieren únicamente en la salida. El 1 de enero necesita tarifa cuando el huésped pasa esa noche en el establecimiento. Si sale ese mismo día, basta con la tarifa del 31 de diciembre. Una habitación con tarifas incompletas tampoco genera una hora de reintento.
 
 ### 4.5. Fecha mínima de entrada
 
@@ -182,7 +235,7 @@ La prueba se realizó el 03/12/2026. Se mantuvo la salida en el 04/12/2026 y se 
 
 | Entrada solicitada | Resultado observado |
 |---|---|
-| 02/12/2026, día anterior a la consulta | El formulario mostró «La fecha de entrada debe ser hoy o posterior.». |
+| 02/12/2026, día anterior a la consulta | El formulario mostró «La fecha de entrada debe ser hoy o posterior.» |
 | 03/12/2026, mismo día de la consulta | La aplicación aceptó las fechas y mostró el resultado de disponibilidad. |
 
 ### 4.6. Consulta según el número de huéspedes
@@ -201,13 +254,41 @@ Para unas fechas con disponibilidad y tarifas completas, se modificó únicament
 
 ![Habitación doble disponible para dos huéspedes](capturas/disponibilidad/disponibilidad-5.png)
 
-![Búsqueda sin resultados por capacidad insuficiente](capturas/disponibilidad/disponibilidad-6.png)
+Con el catálogo ampliado, una búsqueda para tres personas puede devolver las habitaciones triples aunque excluya la `201`. Para comprobar que ninguna de las nueve habitaciones tiene capacidad suficiente, se puede solicitar alojamiento para cuatro personas en una sola habitación.
+
+![Búsqueda histórica sin resultados por capacidad insuficiente](capturas/disponibilidad/disponibilidad-6.png)
 
 ### 4.7. Conservación de los criterios de búsqueda
 
 Al seleccionar una habitación mediante el enlace **Reservar**, la aplicación conserva las fechas de entrada y salida y el número de huéspedes solicitado.
 
 El formulario de reserva muestra la ocupación dentro del resumen de la estancia. Al pulsar **Volver a la búsqueda**, se recuperan los tres parámetros originales, permitiendo seleccionar otra habitación o modificar los criterios sin volver a completar el formulario.
+
+### 4.8. Coherencia del precio entre la tarjeta y el formulario
+
+Para dos huéspedes del 10 al 13 de enero de 2027, se comparó el importe mostrado en los resultados con el resumen que aparece al pulsar **Reservar**. Se mantuvieron las tarifas y los criterios de búsqueda durante la comprobación.
+
+| Habitación | Cálculo para tres noches | Tarjeta | Formulario |
+|---|---|---:|---:|
+| 201 · Doble | 3 × 60 € | 180,00 € | 180,00 € |
+| 301 · Triple | 3 × 80 € | 240,00 € | 240,00 € |
+
+En ambos casos se conservaron las fechas, la ocupación y el importe. La comprobación terminó antes de enviar la solicitud.
+
+### 4.9. Galería y presentación de las habitaciones
+
+Las comprobaciones manuales del catálogo incluyeron los siguientes casos.
+
+| Acción | Resultado observado |
+|---|---|
+| Consultar las habitaciones para dos huéspedes del 10 al 12 de enero de 2027 | Las dobles aparecen antes que las triples. La tarjeta de la `201` muestra dos noches, dos huéspedes y 120,00 €. |
+| Cambiar de fotografía en una tarjeta | Solo cambia la imagen de esa habitación. Los indicadores permiten seleccionar una fotografía concreta. |
+| Abrir la segunda fotografía | El visor muestra la imagen seleccionada, el número de habitación y el contador correspondiente. |
+| Recorrer el visor mediante botones, teclado o gestos táctiles | Las imágenes se desplazan dentro de la galería seleccionada y el contador se actualiza. |
+| Cerrar el visor y abrir otra habitación | El visor presenta las imágenes de la nueva habitación. |
+| Consultar el catálogo en móvil y escritorio | La tarjeta conserva la información, el precio y el acceso a la reserva en ambas distribuciones. |
+
+El carrusel de las tarjetas y el del visor comparten la transición horizontal. La apertura y el cierre del visor también respetan la preferencia de movimiento reducido del dispositivo.
 
 ## 5. Pruebas automáticas de disponibilidad, capacidad y caducidad
 
@@ -219,7 +300,7 @@ El formulario de reserva muestra la ocupación dentro del resumen de la estancia
 | Reservas confirmadas | Siguen bloqueando aunque el plazo original haya vencido o la fecha de caducidad sea `NULL`. |
 | Reservas canceladas | Dejan de bloquear incluso si la fecha límite original sigue en el futuro. |
 | Búsqueda con la única habitación bloqueada por una pendiente | La lista queda vacía y se muestra la hora de reintento. En la prueba, la búsqueda se realiza a las 18:00:35 y la página indica las 18:10:35. |
-| Búsqueda con la única habitación bloqueada por una confirmada | La lista queda vacía y se muestra «Prueba con otras fechas.». La página omite la sugerencia de reintento. |
+| Búsqueda con la única habitación bloqueada por una confirmada | La lista queda vacía y se muestra «Prueba con otras fechas». La página omite la sugerencia de reintento. |
 
 ### Pruebas de capacidad y ocupación
 
@@ -242,16 +323,16 @@ Las reservas válidas para uno y dos huéspedes comprueban también que el preci
 
 ### Ejecución de las pruebas
 
-Desde `aplicacion/` se pueden ejecutar las pruebas de disponibilidad y caducidad mediante:
+Desde `aplicacion/` ejecuta las pruebas de disponibilidad y caducidad con el siguiente comando.
 
 ```bash
 ./vendor/bin/sail artisan test --filter=DisponibilidadHabitacionTest
 ```
 
-Las pruebas específicas de capacidad y ocupación se ejecutan mediante:
+Para comprobar la capacidad y la ocupación, ejecuta la segunda clase de pruebas.
 
 ```bash
 ./vendor/bin/sail artisan test --filter=CapacidadHabitacionTest
 ```
 
-En la verificación del 14 de diciembre de 2026, ambas clases finalizaron correctamente, con un total de 16 pruebas superadas.
+La verificación del 14 de diciembre de 2026 registró 16 pruebas superadas entre ambas clases. Tras integrar el catálogo visual, la batería completa volvió a finalizar correctamente. Las comprobaciones de presentación, interacción con las galerías y comparación de importes entre pantallas se realizaron manualmente en el navegador.

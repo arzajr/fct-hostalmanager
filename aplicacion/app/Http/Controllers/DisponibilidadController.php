@@ -49,13 +49,18 @@ class DisponibilidadController extends Controller
                     'rooms.id',
                     'rooms.number',
                     'rooms.room_type_id',
+                    'rooms.description as descripcion_individual',
+                    'room_types.name as tipo',
                     'room_types.capacity',
+                    'room_types.description as descripcion_general',
                 ]);
 
             $disponibles = [];
             $reintentarDesde = null;
             $primeraNoche = new DateTimeImmutable($entrada);
             $fechaSalida = new DateTimeImmutable($salida);
+
+            $numeroNoches = $primeraNoche->diff($fechaSalida)->days;
 
             foreach ($habitaciones as $habitacion) {
                 $libre = $disponibilidad->estaDisponible($habitacion->id, $entrada, $salida);
@@ -74,21 +79,76 @@ class DisponibilidadController extends Controller
                 }
 
                 try {
-                    $calculador->calculate($habitacion->room_type_id, $primeraNoche, $fechaSalida);
+                    $precioTotal = $calculador->calculate(
+                        $habitacion->room_type_id,
+                        $primeraNoche,
+                        $fechaSalida
+                    );
                 } catch (DomainException $error) {
                     continue;
                 }
 
                 if ($libre) {
+                    $habitacion->precio_total = $precioTotal;
                     $disponibles[] = $habitacion;
                 } elseif ($reintentarDesde === null || $posibleLiberacion < $reintentarDesde) {
                     $reintentarDesde = $posibleLiberacion;
                 }
             }
 
+            $habitacionesIds = collect($disponibles)->pluck('id');
+
+            $imagenes = DB::table('room_images')
+                ->whereIn('room_id', $habitacionesIds)
+                ->orderBy('position')
+                ->get([
+                    'room_id',
+                    'path',
+                    'alt_text',
+                    'position',
+                ])
+                ->groupBy('room_id');
+
+            $servicios = DB::table('amenity_room')
+                ->join('amenities', 'amenity_room.amenity_id', '=', 'amenities.id')
+                ->whereIn('amenity_room.room_id', $habitacionesIds)
+                ->orderBy('amenities.name')
+                ->get([
+                    'amenity_room.room_id',
+                    'amenities.name',
+                ])
+                ->groupBy('room_id');
+
+            $serviciosDestacados = [
+                'Balcón',
+                'Vistas a la montaña',
+                'Aire acondicionado',
+                'Escritorio',
+                'Secador de pelo',
+            ];
+
+            foreach ($disponibles as $habitacion) {
+                $habitacion->imagenes = $imagenes->get($habitacion->id, collect());
+
+                $habitacion->servicios = $servicios
+                    ->get($habitacion->id, collect())
+                    ->map(function ($servicio) use ($serviciosDestacados) {
+                        $servicio->destacado = in_array(
+                            $servicio->name,
+                            $serviciosDestacados,
+                            true
+                        );
+
+                        return $servicio;
+                    })
+                    ->sortByDesc('destacado')
+                    ->values();
+            }
+
             return view('disponibilidad', [
                 'disponibles' => $disponibles,
                 'numeroHuespedes' => $numeroHuespedes,
+                'numeroNoches' => $numeroNoches,
                 'reintentarDesde' => $disponibles === [] ? $reintentarDesde : null,
             ]);
         }

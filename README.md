@@ -32,6 +32,9 @@ El sistema dispone de dos áreas principales:
 - Resumen de la estancia en el formulario, el correo y la página de confirmación.
 - Confirmación mediante un enlace firmado con un plazo de diez minutos desde la solicitud.
 - Liberación automática al vencer el plazo y aviso de cuándo volver a buscar si puede quedar libre una habitación compatible.
+- Catálogo visual de habitaciones con fotografías, descripciones y servicios diferenciados.
+- Galerías interactivas con ampliación de fotografías, navegación táctil y mediante teclado.
+- Presentación del número de noches y del precio total de la estancia antes de acceder al formulario de reserva.
 
 ### Personal de recepción
 
@@ -78,7 +81,7 @@ La caducidad se calcula mediante la fecha límite almacenada en la reserva. El p
 | Arquitectura | MVC y servicios de lógica de negocio |
 | Acceso a datos | Laravel Query Builder y Eloquent ORM |
 | Base de datos | MariaDB 11.4 |
-| Frontend | HTML5, CSS3, Blade y Bootstrap 5.3 |
+| Frontend | HTML5, CSS3, JavaScript, Blade y Bootstrap 5.3 |
 | Recursos frontend | Vite |
 | Entorno de desarrollo | Docker Desktop, Laravel Sail y WSL 2 con Ubuntu 24.04 LTS |
 | Correo electrónico local | Mailpit y SMTP |
@@ -191,12 +194,12 @@ La documentación técnica está organizada en el directorio [`docs/`](./docs).
 |---|---|
 | [01 · Instalación y entorno](./docs/01_INSTALACION_Y_ENTORNO.md) | Configuración de Docker, Laravel Sail, MariaDB, Mailpit y Cloudflare Turnstile. |
 | [02 · Base de datos](./docs/02_BASE_DE_DATOS.md) | Modelo de datos, relaciones, restricciones de integridad, estados y caducidad de reservas. |
-| [03 · Seeders](./docs/03_SEEDERS.md) | Preparación de establecimientos, tipos de habitación, habitaciones, tarifas y cuentas de prueba. |
+| [03 · Seeders](./docs/03_SEEDERS.md) | Preparación del establecimiento, habitaciones, tarifas, fotografías, servicios y cuentas de prueba. |
 | [04 · Lógica de reservas](./docs/04_LOGICA_DE_RESERVAS.md) | Cálculo del precio, detección de solapamientos, disponibilidad y ciclo de vida de una reserva. |
-| [05 · Consulta de disponibilidad](./docs/05_CONSULTA_DE_DISPONIBILIDAD.md) | Búsqueda por fechas y ocupación, ordenación por capacidad y avisos de posibles liberaciones. |
+| [05 · Consulta de disponibilidad](./docs/05_CONSULTA_DE_DISPONIBILIDAD.md) | Búsqueda por fechas y ocupación, catálogo visual, cálculo del precio total y avisos de posibles liberaciones. |
 | [06 · Reserva desde el navegador](./docs/06_RESERVA_DESDE_NAVEGADOR.md) | Solicitud de reserva, protección del formulario, correo electrónico y confirmación de la estancia. |
 | [07 · Panel de recepción](./docs/07_PANEL_DE_RECEPCION.md) | Autenticación, consulta y cancelación de reservas, mantenimiento de habitaciones y aislamiento por establecimiento. |
-| [08 · Interfaz y maquetación](./docs/08_INTERFAZ_MAQUETACION.md) | Diseño adaptable, componentes de Bootstrap, accesibilidad y presentación de las vistas. |
+| [08 · Interfaz y maquetación](./docs/08_INTERFAZ_MAQUETACION.md) | Diseño adaptable, componentes de Bootstrap, galerías interactivas, animaciones y accesibilidad. |
 | [09 · Futuras mejoras](./docs/09_FUTURAS_MEJORAS.md) | Seguimiento de las mejoras de reservas, recepción, interfaz y seguridad, y ampliaciones previstas para versiones posteriores. |
 | [Diario de desarrollo](./docs/diario-desarrollo.md) | Registro cronológico del desarrollo, decisiones técnicas, incidencias y comprobaciones realizadas. |
 

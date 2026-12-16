@@ -1171,3 +1171,106 @@ Finalmente ejecuté la carga completa de seeders y la batería de pruebas automa
 Actualicé la documentación de [base de datos](02_BASE_DE_DATOS.md) y [datos de prueba](03_SEEDERS.md).
 
 Queda pendiente integrar esta información en los resultados de disponibilidad y actualizar los diagramas de la base de datos de la memoria técnica.
+
+## 16 de diciembre de 2026 · Integración del catálogo visual de habitaciones y presentación de precios
+
+Integré en la consulta de disponibilidad las fotografías, descripciones y servicios de las habitaciones preparados durante la jornada anterior. El objetivo era proporcionar al huésped información suficiente para comparar las habitaciones disponibles antes de iniciar una solicitud de reserva.
+
+### Ampliación del controlador de disponibilidad
+
+Modifiqué `DisponibilidadController` para recuperar el nombre del tipo de habitación, su descripción general y la descripción individual de cada habitación física.
+
+Aproveché el cálculo que ya realizaba `ReservationPriceCalculator` para comprobar la existencia de tarifas válidas y conservé el importe obtenido para mostrarlo directamente en los resultados de búsqueda.
+
+También calculé el número de noches mediante `DateTimeImmutable` y el método `diff()`. Realicé esta operación una única vez por búsqueda, puesto que todas las habitaciones comparten las fechas seleccionadas.
+
+### Recuperación de fotografías y servicios
+
+Para evitar realizar consultas individuales de fotografías y servicios por cada habitación disponible, recuperé los identificadores de las habitaciones que habían superado las comprobaciones de disponibilidad, capacidad y tarifas.
+
+Mediante `whereIn()` realicé dos consultas adicionales:
+
+- Una para recuperar las fotografías ordenadas por su posición.
+- Otra para recuperar los servicios asociados mediante la tabla intermedia `amenity_room`.
+
+Agrupé los resultados mediante `groupBy()` sobre las colecciones de Laravel y asigné a cada habitación sus imágenes y servicios correspondientes.
+
+Esta solución permite mantener constante el número de consultas destinadas a recuperar estos recursos, independientemente de la cantidad de habitaciones disponibles.
+
+También contemplé habitaciones sin fotografías, descripciones individuales o servicios asociados, permitiendo que puedan seguir apareciendo en los resultados.
+
+### Rediseño de las tarjetas de habitaciones
+
+Modifiqué la vista `disponibilidad.blade.php` y la hoja de estilos compartida `hostalmanager.css` para presentar las habitaciones mediante tarjetas adaptables.
+
+Mantuve la estrategia Mobile First y utilicé el sistema de rejilla de Bootstrap para distribuir el contenido en tres zonas a partir de los 992 píxeles de anchura.
+
+| Zona | Contenido | Columnas |
+|---|---|---:|
+| Galería | Fotografías de la habitación. | 4 |
+| Información | Tipo, número, capacidad, descripciones y servicios. | 5 |
+| Reserva | Precio total, noches, huéspedes y enlace de reserva. | 3 |
+
+En dispositivos móviles, estas zonas se presentan verticalmente.
+
+Diferencié visualmente los servicios que permiten comparar habitaciones de una misma categoría, como el balcón, las vistas a la montaña, el aire acondicionado, el escritorio y el secador de pelo.
+
+También igualé la altura mínima del campo de huéspedes a los 44 píxeles utilizados en los campos de fecha.
+
+### Galerías de fotografías y visor ampliado
+
+Incorporé el componente `Carousel` de Bootstrap mediante `resources/js/app.js` y configuré su carga desde Blade utilizando Vite.
+
+Cada habitación dispone de una galería independiente, con controles de navegación, indicadores de posición y desplazamiento táctil. Desactivé la reproducción automática para que el huésped pueda examinar las fotografías a su ritmo.
+
+Implementé también un visor ampliado mediante el elemento HTML `<dialog>`, compartido por todas las habitaciones. JavaScript genera su contenido dinámicamente a partir de la habitación y la fotografía seleccionadas.
+
+El visor permite:
+
+- Abrir directamente la fotografía seleccionada.
+- Recorrer las imágenes mediante botones, teclado y gestos táctiles.
+- Consultar la posición actual y el número total de fotografías.
+- Cerrar la ventana mediante el botón de cierre, la tecla Escape o una pulsación exterior.
+
+Utilicé `object-fit: cover` en las tarjetas para aprovechar el espacio disponible y `object-fit: contain` en el visor ampliado para mostrar el encuadre completo de cada fotografía.
+
+### Animaciones y accesibilidad
+
+Incorporé transiciones de desplazamiento horizontal entre fotografías y animaciones de apertura y cierre del visor.
+
+| Interacción | Duración |
+|---|---:|
+| Desplazamiento entre fotografías | 700 ms |
+| Apertura del visor | 350 ms |
+| Cierre del visor | 250 ms |
+
+Durante las comprobaciones observé que las animaciones permanecían desactivadas en mi equipo. Desde la consola del navegador comprobé mediante `window.matchMedia()` que estaba habilitada la preferencia de movimiento reducido.
+
+Verifiqué el comportamiento de las animaciones al modificar esta preferencia y mantuve la integración de `prefers-reduced-motion` en CSS y JavaScript para respetar la configuración de accesibilidad de cada dispositivo.
+
+También incorporé textos alternativos, etiquetas accesibles para los controles, indicadores de foco y un contador de fotografías mediante `aria-live="polite"`.
+
+### Comprobación de precios y disponibilidad
+
+Realicé búsquedas desde el navegador para comprobar que los importes mostrados en las tarjetas coincidían con los del formulario de reserva y que se conservaban las fechas y la ocupación solicitadas.
+
+| Entrada | Salida | Huéspedes | Resultado |
+|---|---|---:|---|
+| 10/01/2027 | 13/01/2027 | 2 | Doble 180 €, triple 240 €. |
+| 30/12/2026 | 02/01/2027 | 2 | Cálculo correcto utilizando las tarifas de ambos años. |
+| 31/12/2027 | 01/01/2028 | 2 | Estancia permitida al disponer de tarifa para la única noche ocupada. |
+| 31/12/2027 | 02/01/2028 | 2 | Habitaciones excluidas por ausencia de tarifa para la noche del 1 de enero de 2028. |
+
+Estas comprobaciones permitieron verificar que la presentación del precio respeta las reglas de negocio establecidas, incluyendo la fecha de entrada y excluyendo la fecha de salida.
+
+### Verificación y documentación
+
+Compilé los recursos de la interfaz mediante `sail npm run build` y comprobé el funcionamiento del catálogo en diferentes anchuras de pantalla.
+
+Ejecuté la batería completa de pruebas automatizadas mediante `sail artisan test`, que finalizó correctamente.
+
+Actualicé la documentación de [Consulta de disponibilidad](05_CONSULTA_DE_DISPONIBILIDAD.md) e [Interfaz y maquetación](08_INTERFAZ_MAQUETACION.md).
+
+Decidí aplazar la actualización de las capturas de pantalla hasta la fase final de documentación del proyecto, cuando la interfaz sea estable.
+
+Con estas modificaciones quedó completado el bloque de catálogo y precios del apartado 1.2 de [Futuras mejoras](09_FUTURAS_MEJORAS.md).

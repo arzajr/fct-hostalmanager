@@ -15,15 +15,21 @@ La interfaz distingue dos áreas principales:
 |---|---|
 | HTML5 | Estructura semántica de las páginas y formularios. |
 | Blade | Generación dinámica de las vistas, mensajes y datos procedentes del servidor. |
-| Bootstrap 5.3 | Distribución adaptable, formularios, botones, tarjetas, etiquetas y avisos. |
+| Bootstrap 5.3 | Rejilla adaptable, componentes de formulario, tarjetas, avisos y carruseles de fotografías. |
+| JavaScript | Apertura y cierre del visor, navegación por la galería y actualización del contador de fotografías. |
 | CSS3 | Personalización de los componentes y aplicación de los estilos propios del proyecto. |
 | Vite | Procesamiento y carga de los recursos de la interfaz. |
 
-La hoja de estilos compartida se encuentra en:
+La hoja de estilos compartida `aplicacion/resources/css/hostalmanager.css` importa Bootstrap y define los estilos propios de HostalManager. La vista de disponibilidad carga también `aplicacion/resources/js/app.js` mediante Vite.
 
-`aplicacion/resources/css/hostalmanager.css`
+```blade
+@vite([
+    'resources/css/hostalmanager.css',
+    'resources/js/app.js'
+])
+```
 
-Este archivo importa Bootstrap y reúne los ajustes visuales propios de HostalManager. Las vistas web cargan la hoja de estilos mediante la directiva de Blade `@vite('resources/css/hostalmanager.css')`.
+El módulo `app.js` importa `Carousel` desde `bootstrap/js/dist/carousel`. Inicializa las galerías de las tarjetas por separado y prepara el visor compartido cuando la página contiene el elemento `#visor-fotografias`.
 
 ### 1.2. Colores y componentes compartidos
 
@@ -42,7 +48,7 @@ Los botones principales utilizan la clase `.btn-primary`, personalizada mediante
 
 Los enlaces de navegación secundaria utilizan la clase propia `.btn-volver`, con fondo blanco, borde azul y texto en Azul Hostal.
 
-Los campos de fecha, los botones principales y los enlaces con `.btn-volver` tienen una altura mínima de 44 píxeles para facilitar la interacción desde dispositivos táctiles.
+Los campos de fecha, el campo de huéspedes de la búsqueda, los botones principales y los enlaces con `.btn-volver` tienen una altura mínima de 44 píxeles para facilitar la interacción desde dispositivos táctiles.
 
 La identidad visual se extiende también al correo electrónico de confirmación, que utiliza el azul corporativo `#1E3A5F`, el fondo gris claro `#F8F9FA` y tarjetas blancas con bordes redondeados.
 
@@ -63,13 +69,14 @@ La distribución se adapta al espacio disponible mediante el sistema de rejilla 
 | Elemento | Pantallas pequeñas | Desde 768 px | Desde 992 px |
 |---|---|---|---|
 | Fechas y ocupación de la búsqueda | Una columna | Tres columnas | Tres columnas |
+| Tarjeta de disponibilidad | Galería, información y precio en vertical | Se mantiene la disposición vertical | Una tarjeta por fila con tres zonas de 4, 5 y 3 columnas |
 | Datos del titular | Una columna | Dos columnas | Dos columnas |
 | Formulario de solicitud de reserva | Ancho disponible | Ancho disponible | Ocho columnas de doce, centrado |
 | Revisión de la reserva | Ancho disponible | Ocho columnas de doce | Seis columnas de doce |
 | Pantalla de enlace no válido | Ancho disponible | Ocho columnas de doce | Seis columnas de doce |
 | Formulario de acceso | Una columna | Una columna centrada | Anchura reducida y centrada |
-| Tarjetas de reservas | Una por fila | Una por fila | Dos por fila |
-| Tarjetas de habitaciones | Una por fila | Una por fila | Dos por fila |
+| Reservas de recepción | Una por fila | Una por fila | Dos por fila |
+| Habitaciones de recepción | Una por fila | Una por fila | Dos por fila |
 
 Esta distribución permite consultar la información desde una pantalla estrecha sin depender de tablas con desplazamiento horizontal.
 
@@ -101,6 +108,8 @@ La interfaz incorpora criterios de accesibilidad orientados a facilitar la naveg
 - Exclusión de iconos decorativos del árbol de accesibilidad mediante `aria-hidden="true"`.
 - Presentación del plazo de confirmación en el horario local del establecimiento.
 - Uso de tablas de maquetación con `role="presentation"` en el correo electrónico y encabezados de fila para identificar los datos de la estancia.
+
+Las fotografías del catálogo incluyen textos alternativos. La galería identifica la habitación mediante `aria-label` y los botones de ampliación anuncian la fotografía que abren. El contador del visor utiliza `aria-live="polite"` para comunicar el cambio de posición. Las transiciones de desplazamiento y las animaciones del visor respetan la preferencia de movimiento reducido del dispositivo.
 
 Por ejemplo, los enlaces «Reservar» incluyen el número de habitación mediante texto visualmente oculto. Esto permite distinguir el destino de cada enlace cuando se utiliza un lector de pantalla.
 
@@ -142,24 +151,40 @@ Después de realizar una consulta, la interfaz conserva las fechas y el número 
 
 ### 2.3. Presentación de resultados
 
-La sección «Habitaciones disponibles» muestra las fechas consultadas en formato `dd/mm/aaaa` y la ocupación solicitada.
+La sección «Habitaciones disponibles» resume las fechas, la ocupación solicitada y el número de noches. Los textos se adaptan al singular y al plural.
 
-El texto se adapta al singular y al plural según el número de personas. Por ejemplo:
+> Del 10/01/2027 al 12/01/2027 · 2 huéspedes · 2 noches
 
-> Del 17/12/2026 al 19/12/2026 · 2 huéspedes
+La vista conserva el orden recibido del controlador. Para dos huéspedes, las habitaciones dobles disponibles aparecen antes que las triples. Dentro de cada grupo se ordenan por número de habitación.
 
-Cada habitación disponible se presenta mediante una tarjeta de Bootstrap que contiene:
+#### Distribución de las tarjetas
 
-- Número de habitación.
-- Capacidad máxima.
-- Enlace «Reservar» de ancho completo.
-- Información adicional para lectores de pantalla que identifica la habitación seleccionada.
+Cada habitación ocupa una tarjeta de la lista de resultados. La clase `.tarjeta-habitacion` aplica un fondo blanco, un borde gris claro, esquinas redondeadas de 12 px y una sombra suave. El título identifica el número y el tipo de habitación. La capacidad máxima se muestra debajo para distinguirla de la ocupación solicitada.
 
-La capacidad máxima se presenta mediante texto secundario para distinguirla del número de habitación y de la acción principal.
+En móvil, la fotografía encabeza la tarjeta. Debajo se presentan la información de la habitación, los servicios y el importe de la estancia. A partir de 992 px, la rejilla de Bootstrap distribuye las tres zonas en una sola fila.
 
-Las tarjetas mantienen el orden recibido desde el controlador. Las habitaciones que coinciden con la ocupación solicitada aparecen antes que las alternativas de mayor capacidad.
+| Zona | Clases de Bootstrap | Contenido en escritorio |
+|---|---|---|
+| Galería | `col-12 col-lg-4` | La fotografía ocupa la altura de la tarjeta y dispone de controles superpuestos. |
+| Información | `col-12 col-lg-5` | Número, tipo, capacidad, descripciones y servicios. |
+| Precio y reserva | `col-12 col-lg-3` | Importe total, noches, huéspedes y enlace «Reservar». |
 
-El enlace «Reservar» conserva las fechas de entrada y salida y el número de huéspedes.
+#### Descripciones y servicios
+
+La descripción general explica las características del tipo de habitación. La descripción individual recoge particularidades de la habitación física. Por ejemplo, la habitación 201 comparte con las demás dobles la descripción de las camas separadas y añade información sobre su balcón y su escritorio. Cada párrafo se incluye solo cuando hay texto disponible.
+
+Los servicios se presentan como una lista de etiquetas que pasan a la línea siguiente cuando se agota el ancho disponible. El balcón, las vistas a la montaña, el aire acondicionado, el escritorio y el secador de pelo aparecen primero cuando la habitación dispone de ellos. El resto de los servicios se muestra a continuación. Si la colección está vacía, se omite la sección completa.
+
+| Estilo | Fondo | Borde | Peso del texto |
+|---|---|---|---:|
+| `.etiqueta-servicio` | `#EDF2F7` | `#DCE5EF` | 500 |
+| `.servicio-destacado` | `#DCE8F5` | `#A9C3DF` | 600 |
+
+#### Precio y acceso a la reserva
+
+El bloque `.resumen-precio` utiliza un fondo `#F8FAFC` y un separador superior en móvil. En escritorio, el separador pasa al lateral izquierdo y el contenido se centra. El importe se destaca en azul corporativo y se presenta con dos decimales. Debajo se indican las noches y la ocupación a las que corresponde.
+
+Para la habitación 201, una búsqueda del 10 al 12 de enero de 2027 para dos huéspedes muestra **120,00 €** por la estancia completa. El enlace «Reservar» conserva la habitación seleccionada, las fechas y el número de huéspedes. Su texto accesible incluye el número de habitación.
 
 ### 2.4. Mensajes de disponibilidad
 
@@ -170,7 +195,7 @@ La interfaz adapta el mensaje al resultado de la búsqueda.
 | Primera visita | Formulario de búsqueda sin resultados previos. |
 | Fechas incorrectas | Aviso con las indicaciones necesarias para corregirlas. |
 | Ocupación incorrecta | Mensaje de validación relacionado con el número de huéspedes. |
-| Habitaciones disponibles | Tarjetas con el número y la capacidad de cada habitación. |
+| Habitaciones disponibles | Tarjetas con fotografías, información, servicios, precio total y acceso a la reserva. |
 | Sin habitaciones compatibles disponibles | Mensaje de ausencia de resultados y sugerencia de probar con otras fechas. |
 | Sin disponibilidad y con solicitudes pendientes que podrían liberar una habitación compatible | Mensaje que indica cuándo volver a consultar. |
 
@@ -181,6 +206,54 @@ Cuando una habitación compatible podría quedar libre al vencer el plazo de con
 La hora se presenta en el horario local del establecimiento (`Europe/Madrid`), incluyendo horas, minutos y segundos.
 
 El funcionamiento de la búsqueda se detalla en [Consulta de disponibilidad de habitaciones](05_CONSULTA_DE_DISPONIBILIDAD.md).
+
+### 2.5. Galería de fotografías
+
+Cada tarjeta dispone de un carrusel independiente con un identificador formado por `galeria-` y el identificador de la habitación. Los atributos `data-bs-target` de los botones y los indicadores apuntan a esa galería. Al cambiar la fotografía de una habitación se conserva la posición de las demás.
+
+La vista utiliza el orden de las imágenes recibido del controlador. La primera fotografía recibe la clase `active` mediante `$loop->first`. Los indicadores utilizan `$loop->index` para seleccionar la imagen desde cero y `$loop->iteration` para anunciar al usuario la posición desde uno.
+
+| Fotografías disponibles | Presentación |
+|---|---|
+| Ninguna | Se reserva un espacio con el texto «Fotografía no disponible». El enlace de reserva sigue disponible. |
+| Una | Se muestra una fotografía ampliable sin controles de desplazamiento. |
+| Dos o más | Se muestran las flechas, los indicadores de posición y la navegación táctil. |
+
+En las tarjetas, las imágenes de demostración tienen unas dimensiones de 750 × 500 px. Los atributos de tamaño y la proporción `3 / 2` permiten reservar espacio durante la carga. El atributo `loading="lazy"` permite al navegador aplazar la descarga de imágenes alejadas de la zona visible.
+
+En escritorio, la galería ocupa la altura disponible en su columna. La regla `object-fit: cover` conserva las proporciones de la imagen y recorta los bordes cuando es necesario. Las flechas y los indicadores se apoyan sobre fondos oscuros semitransparentes para mantener su visibilidad sobre fotografías claras.
+
+Las fotografías se generaron mediante inteligencia artificial para el catálogo de demostración. La organización de los recursos y los textos alternativos se describe en [Datos de prueba](03_SEEDERS.md).
+
+### 2.6. Visor ampliado
+
+La página comparte un único elemento `<dialog>` entre las habitaciones. Cada fotografía se encuentra dentro de un botón que puede activarse con el ratón, mediante pulsación táctil o desde el teclado.
+
+1. Al abrir el visor, JavaScript identifica la galería de origen y la posición de la fotografía seleccionada.
+2. El contenido anterior se sustituye por las imágenes de esa habitación. Cada imagen conserva su ruta y su texto alternativo.
+3. El encabezado identifica la habitación y el contador indica la posición. Al abrir la segunda imagen de una galería de tres, el contador muestra «2 de 3».
+4. El método `showModal()` abre el diálogo. El botón de cierre recibe el foco inicial y se bloquea el desplazamiento de la página de fondo mientras el visor permanece abierto.
+
+El visor utiliza `object-fit: contain` para mostrar el encuadre completo. Su anchura se limita al 94 % del ancho de la ventana y a un máximo de 900 px. La altura de la fotografía se limita al 70 % de la altura dinámica de la ventana.
+
+| Acción | Comportamiento |
+|---|---|
+| Pulsar una flecha, deslizar sobre la imagen o utilizar las teclas izquierda y derecha | Se muestra la fotografía anterior o siguiente de la misma habitación. La navegación es circular. |
+| Finalizar el desplazamiento | El evento `slid.bs.carousel` actualiza el contador de fotografías. |
+| Pulsar el botón de cierre, la tecla Escape o el fondo exterior | Se ejecuta la misma función de cierre del visor. |
+| Abrir una fotografía de otra habitación | Se sustituyen las imágenes y se actualizan el encabezado y el contador. |
+
+### 2.7. Movimiento y transiciones
+
+Los carruseles mantienen desactivada la reproducción automática. El huésped decide cuándo cambiar de fotografía. La configuración de movimiento del dispositivo determina cómo se presentan los cambios.
+
+| Interacción | Movimiento permitido | Movimiento reducido |
+|---|---|---|
+| Cambiar de fotografía en la tarjeta o en el visor | Desplazamiento horizontal de 700 ms. | Cambio directo de imagen. |
+| Abrir el visor | Aparición progresiva y ampliación desde el 88 % hasta el tamaño final en 350 ms. El fondo se oscurece durante la apertura. | Apertura inmediata. |
+| Cerrar el visor | Reducción hasta el 90 % y desaparición progresiva en 250 ms. | Cierre inmediato. |
+
+La hoja de estilos activa el desplazamiento y la apertura mediante `@media (prefers-reduced-motion: no-preference)`. Para el cierre, JavaScript consulta `matchMedia('(prefers-reduced-motion: reduce)')`. Cuando se permite el movimiento, espera a que termine la animación antes de llamar a `close()`. El fondo oscuro desaparece al cerrarse el diálogo.
 
 ## 3. Formulario de solicitud de reserva
 
@@ -409,7 +482,7 @@ En móvil se muestra una tarjeta por fila. A partir de 992 px, las tarjetas se d
 
 La parte superior identifica la reserva mediante su número de referencia y muestra una etiqueta con el estado correspondiente.
 
-El nombre del huésped se destaca mediante un encabezado. Debajo aparecen el número de habitación, las fechas de entrada y salida, el precio total y los datos de contacto.
+El nombre del huésped se destaca mediante un encabezado. Debajo aparecen el número de habitación, la ocupación de la estancia, las fechas de entrada y salida, el precio total y los datos de contacto.
 
 El teléfono y el correo electrónico utilizan enlaces `tel:` y `mailto:`, lo que facilita iniciar una llamada o redactar un mensaje desde un dispositivo compatible.
 
@@ -500,6 +573,10 @@ Las comprobaciones de la interfaz combinan la revisión manual desde el navegado
 | Validación de formularios | Presentación de errores en español y conservación de los datos introducidos. |
 | Selección de huéspedes | Introducción de valores enteros positivos y conservación de la ocupación seleccionada. |
 | Disponibilidad | Presentación de habitaciones compatibles, capacidad máxima, ausencia de resultados y hora de reintento. |
+| Tarjetas del catálogo | Orden de las zonas en móvil y escritorio, información de la habitación, servicios destacados e importe total según el número de noches. |
+| Galerías independientes | Cambio de fotografía mediante flechas, indicadores y gestos táctiles sin modificar las demás tarjetas. |
+| Visor ampliado | Apertura en la imagen seleccionada, contador, navegación circular y cierre mediante botón, Escape o pulsación exterior. |
+| Movimiento reducido | Cambio inmediato de fotografías y apertura y cierre del visor sin animación cuando el dispositivo solicita reducir el movimiento. |
 | Solicitud de reserva | Presentación de los datos del titular, resumen de la estancia, ocupación y precio total. |
 | Correo electrónico | Visualización en Mailpit del diseño corporativo, resumen de la estancia y enlace de confirmación. |
 | Revisión de la solicitud | Presentación de la tarjeta, estado, ocupación, precio y hora límite de confirmación. |
